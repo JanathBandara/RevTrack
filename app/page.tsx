@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 import { Clock, DollarSign, Car, Wrench } from "lucide-react"
 import { WorkshopLayout } from "@/components/workshop-layout"
 import { StatCard } from "@/components/stat-card"
@@ -18,6 +22,14 @@ export default function DashboardPage() {
   const pendingRevenue = getPendingRevenue()
   const activeVehicles = getActiveVehiclesCount()
   const activeJobsCount = jobs.filter((j) => j.status !== "COMPLETED").length
+
+  useEffect(() => {
+    console.log("Testing Supabase connection...");
+    supabase.from('customer').select('*').then(({ data, error }) => {
+      if (error) console.error('Supabase Error:', error);
+      else console.log('Supabase Connected! Customers:', data);
+    });
+  }, []);
 
   return (
     <WorkshopLayout>
