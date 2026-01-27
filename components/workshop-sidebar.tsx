@@ -1,0 +1,184 @@
+"use client"
+
+import React from "react"
+
+import { useState } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import {
+  LayoutDashboard,
+  Wrench,
+  Calendar,
+  Users,
+  DollarSign,
+  Menu,
+  X,
+  ChevronLeft,
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+
+const navItems = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/jobs", label: "Active Jobs", icon: Wrench },
+  { href: "/calendar", label: "Calendar", icon: Calendar },
+  { href: "/customers", label: "Customers", icon: Users },
+  { href: "/finances", label: "Finances", icon: DollarSign },
+]
+
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  isActive,
+  collapsed,
+  onClick,
+}: {
+  href: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  isActive: boolean
+  collapsed?: boolean
+  onClick?: () => void
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-3 px-3 py-2.5 rounded-md transition-all duration-200",
+        "hover:bg-sidebar-accent",
+        isActive
+          ? "bg-primary/10 text-primary border-l-2 border-primary"
+          : "text-sidebar-foreground/70 hover:text-sidebar-foreground",
+        collapsed && "justify-center px-2"
+      )}
+    >
+      <Icon className={cn("h-5 w-5 shrink-0", isActive && "text-primary")} />
+      {!collapsed && (
+        <span className="font-medium text-sm">{label}</span>
+      )}
+    </Link>
+  )
+}
+
+function SidebarContent({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed?: boolean
+  onNavigate?: () => void
+}) {
+  const pathname = usePathname()
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Logo */}
+      <div className={cn(
+        "flex items-center gap-3 px-4 py-5 border-b border-sidebar-border",
+        collapsed && "justify-center px-2"
+      )}>
+        <div className="flex items-center justify-center h-9 w-9 rounded-md bg-primary">
+          <Wrench className="h-5 w-5 text-primary-foreground" />
+        </div>
+        {!collapsed && (
+          <div className="flex flex-col">
+            <span className="font-bold text-sidebar-foreground tracking-tight">
+              AutoShop Pro
+            </span>
+            <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
+              Workshop Manager
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 px-3 py-4 space-y-1">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            icon={item.icon}
+            isActive={pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))}
+            collapsed={collapsed}
+            onClick={onNavigate}
+          />
+        ))}
+      </nav>
+
+      {/* Footer */}
+      <div className={cn(
+        "px-4 py-4 border-t border-sidebar-border",
+        collapsed && "px-2"
+      )}>
+        <div className={cn(
+          "flex items-center gap-3",
+          collapsed && "justify-center"
+        )}>
+          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
+            <span className="text-xs font-semibold text-secondary-foreground">JD</span>
+          </div>
+          {!collapsed && (
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-sidebar-foreground">John Doe</span>
+              <span className="text-xs text-sidebar-foreground/50">Lead Mechanic</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function WorkshopSidebar() {
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  return (
+    <>
+      {/* Mobile Trigger */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden fixed top-3 left-3 z-50 bg-card/80 backdrop-blur-sm border border-border"
+          >
+            <Menu className="h-5 w-5" />
+            <span className="sr-only">Toggle menu</span>
+          </Button>
+        </SheetTrigger>
+        <SheetContent side="left" className="w-64 p-0 bg-sidebar border-r border-sidebar-border">
+          <SidebarContent onNavigate={() => setMobileOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop Sidebar */}
+      <aside
+        className={cn(
+          "hidden md:flex flex-col h-screen bg-sidebar border-r border-sidebar-border transition-all duration-300",
+          collapsed ? "w-16" : "w-64"
+        )}
+      >
+        <SidebarContent collapsed={collapsed} />
+
+        {/* Collapse Toggle */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setCollapsed(!collapsed)}
+          className="absolute -right-3 top-7 h-6 w-6 rounded-full bg-card border border-border shadow-sm hover:bg-accent"
+        >
+          <ChevronLeft className={cn(
+            "h-3 w-3 transition-transform duration-300",
+            collapsed && "rotate-180"
+          )} />
+          <span className="sr-only">Toggle sidebar</span>
+        </Button>
+      </aside>
+    </>
+  )
+}

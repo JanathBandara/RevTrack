@@ -1,0 +1,632 @@
+"use client"
+
+import { notFound, useParams } from "next/navigation"
+import Link from "next/link"
+import { useState, useRef, useEffect } from "react"
+import {
+  ArrowLeft,
+  Car,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  FileText,
+  Wrench,
+  Receipt,
+  Plus,
+  Trash2,
+  Printer,
+  Save,
+  Gauge,
+} from "lucide-react"
+import { WorkshopLayout } from "@/components/workshop-layout"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableFooter,
+} from "@/components/ui/table"
+import { cn } from "@/lib/utils"
+import {
+  getJobById,
+  getVehicleById,
+  getCustomerByVehicleId,
+  getInvoiceByJobId,
+  getInvoiceItemsByInvoiceId,
+  type InvoiceItem,
+  type JobStatus,
+  type InvoiceItemType,
+} from "@/lib/data"
+
+const statusConfig: Record<
+  JobStatus,
+  { label: string; className: string }
+> = {
+  PENDING: {
+    label: "Pending",
+    className: "bg-chart-3/20 text-chart-3 border-chart-3/30",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    className: "bg-chart-2/20 text-chart-2 border-chart-2/30",
+  },
+  WAITING_PARTS: {
+    label: "Waiting Parts",
+    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+  },
+  COMPLETED: {
+    label: "Completed",
+    className: "bg-primary/20 text-primary border-primary/30",
+  },
+  DELIVERED: {
+    label: "Delivered",
+    className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+  },
+}
+
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(amount)
+}
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date)
+}
+
+export default function JobDetailPage() {
+  const params = useParams()
+  const id = params.id as string
+
+  const job = getJobById(id)
+  const printRef = useRef<HTMLDivElement>(null)
+
+  // Editable state
+  const [mechanicNotes, setMechanicNotes] = useState("")
+  const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([])
+  const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING")
+
+  // Load initial data
+  useEffect(() => {
+    if (job) {
+      setMechanicNotes(job.mechanic_notes)
+      setCurrentStatus(job.status)
+      const invoice = getInvoiceByJobId(job.id)
+      if (invoice) {
+        const items = getInvoiceItemsByInvoiceId(invoice.id)
+        setInvoiceItemsList(items)
+      }
+    }
+  }, [job])
+
+  if (!job) {
+    notFound()
+  }
+
+  const vehicle = getVehicleById(job.vehicle_id)
+  const customer = vehicle ? getCustomerByVehicleId(job.vehicle_id) : undefined
+  const invoice = getInvoiceByJobId(job.id)
+  const status = statusConfig[currentStatus]
+
+  const calculateTotal = () =>
+    invoiceItemsList.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+
+  const partsTotal = invoiceItemsList
+    .filter((item) => item.type === "PARTS")
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+
+  const laborTotal = invoiceItemsList
+    .filter((item) => item.type === "LABOR")
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+
+  const addInvoiceItem = () => {
+    const newItem: InvoiceItem = {
+      id: `item-new-${Date.now()}`,
+      invoice_id: invoice?.id || "",
+      description: "",
+      quantity: 1,
+      unit_price: 0,
+      type: "LABOR",
+    }
+    setInvoiceItemsList([...invoiceItemsList, newItem])
+  }
+
+  const updateInvoiceItem = (
+    id: string,
+    field: keyof InvoiceItem,
+    value: string | number
+  ) => {
+    setInvoiceItemsList(
+      invoiceItemsList.map((item) =>
+        item.id === id ? { ...item, [field]: value } : item
+      )
+    )
+  }
+
+  const removeInvoiceItem = (id: string) => {
+    setInvoiceItemsList(invoiceItemsList.filter((item) => item.id !== id))
+  }
+
+  const handlePrint = () => {
+    window.print()
+  }
+
+  const handleSave = () => {
+    // In a real app, this would save to the database
+    console.log("Saving:", {
+      mechanicNotes,
+      invoiceItemsList,
+      currentStatus,
+    })
+    alert("Changes saved successfully!")
+  }
+
+  return (
+    <WorkshopLayout>
+      {/* Print-only invoice */}
+      <div className="hidden print:block print:p-8" ref={printRef}>
+        <div className="max-w-2xl mx-auto">
+          <div className="text-center mb-8">
+            <h1 className="text-2xl font-bold">AutoShop Pro</h1>
+            <p className="text-sm text-gray-600">Workshop Invoice</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-8 mb-8 text-sm">
+            <div>
+              <h3 className="font-semibold mb-2">Customer</h3>
+              <p>{customer?.name}</p>
+              <p>{customer?.phone}</p>
+              <p>{customer?.email}</p>
+            </div>
+            <div>
+              <h3 className="font-semibold mb-2">Vehicle</h3>
+              <p>
+                {vehicle?.year} {vehicle?.make} {vehicle?.model}
+              </p>
+              <p>Reg: {vehicle?.reg_number}</p>
+              <p>Mileage In: {job.mileage_in.toLocaleString()} mi</p>
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <h3 className="font-semibold mb-2">Service Complaint</h3>
+            <p className="text-sm">{job.complaint}</p>
+          </div>
+
+          {mechanicNotes && (
+            <div className="mb-4">
+              <h3 className="font-semibold mb-2">Mechanic Notes</h3>
+              <p className="text-sm">{mechanicNotes}</p>
+            </div>
+          )}
+
+          <table className="w-full text-sm mb-4 border-collapse">
+            <thead>
+              <tr className="border-b-2 border-black">
+                <th className="text-left py-2">Description</th>
+                <th className="text-center py-2">Type</th>
+                <th className="text-center py-2">Qty</th>
+                <th className="text-right py-2">Unit Price</th>
+                <th className="text-right py-2">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoiceItemsList.map((item) => (
+                <tr key={item.id} className="border-b border-gray-300">
+                  <td className="py-2">{item.description}</td>
+                  <td className="text-center py-2">{item.type}</td>
+                  <td className="text-center py-2">{item.quantity}</td>
+                  <td className="text-right py-2">{formatCurrency(item.unit_price)}</td>
+                  <td className="text-right py-2">
+                    {formatCurrency(item.quantity * item.unit_price)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={4} className="text-right py-2">
+                  Parts Subtotal:
+                </td>
+                <td className="text-right py-2">{formatCurrency(partsTotal)}</td>
+              </tr>
+              <tr>
+                <td colSpan={4} className="text-right py-2">
+                  Labor Subtotal:
+                </td>
+                <td className="text-right py-2">{formatCurrency(laborTotal)}</td>
+              </tr>
+              <tr className="border-t-2 border-black font-bold">
+                <td colSpan={4} className="text-right py-2">
+                  Total:
+                </td>
+                <td className="text-right py-2">{formatCurrency(calculateTotal())}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div className="text-center text-sm text-gray-600 mt-8">
+            <p>Thank you for your business!</p>
+            <p>Date: {formatDate(new Date())}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Screen content */}
+      <div className="space-y-6 print:hidden">
+        {/* Header */}
+        <div className="flex flex-col gap-4">
+          <Button variant="ghost" size="sm" asChild className="w-fit -ml-2">
+            <Link href="/jobs" className="text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Jobs
+            </Link>
+          </Button>
+
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
+                  Job #{job.id.split("-")[1]}
+                </h1>
+                <Badge variant="outline" className={cn("text-xs", status.className)}>
+                  {status.label}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  Scheduled: {formatDate(job.scheduled_date)}
+                </span>
+                <span className="text-muted-foreground/50">|</span>
+                <span>Created: {formatDate(job.created_at)}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={currentStatus}
+                onValueChange={(val) => setCurrentStatus(val as JobStatus)}
+              >
+                <SelectTrigger className="w-[160px] bg-input border-border">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border-border">
+                  {Object.entries(statusConfig).map(([key, config]) => (
+                    <SelectItem key={key} value={key}>
+                      {config.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="gap-2 bg-transparent"
+              >
+                <Printer className="h-4 w-4" />
+                Print Invoice
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSave}
+                className="bg-primary text-primary-foreground gap-2"
+              >
+                <Save className="h-4 w-4" />
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content Grid */}
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Left Column - Details */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Complaint */}
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base font-semibold text-card-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  Customer Complaint
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {job.complaint}
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Mechanic Notes - Editable */}
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base font-semibold text-card-foreground flex items-center gap-2">
+                  <Wrench className="h-4 w-4 text-primary" />
+                  Mechanic Notes
+                  <span className="text-xs font-normal text-muted-foreground ml-auto">
+                    (Editable)
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  value={mechanicNotes}
+                  onChange={(e) => setMechanicNotes(e.target.value)}
+                  placeholder="Add mechanic notes, findings, and recommendations..."
+                  className="bg-input border-border min-h-[120px] text-sm"
+                />
+              </CardContent>
+            </Card>
+
+            {/* Invoice - Editable */}
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base font-semibold text-card-foreground flex items-center gap-2">
+                    <Receipt className="h-4 w-4 text-primary" />
+                    Invoice Items
+                  </CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={addInvoiceItem}
+                    className="gap-1 bg-transparent"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add Item
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableHead className="text-muted-foreground font-semibold">
+                          Description
+                        </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[100px]">
+                          Type
+                        </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[70px] text-center">
+                          Qty
+                        </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
+                          Unit Price
+                        </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
+                          Total
+                        </TableHead>
+                        <TableHead className="w-[50px]" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {invoiceItemsList.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            colSpan={6}
+                            className="text-center text-muted-foreground py-8"
+                          >
+                            No items added yet. Click "Add Item" to start.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        invoiceItemsList.map((item) => (
+                          <TableRow key={item.id} className="border-border">
+                            <TableCell>
+                              <Input
+                                value={item.description}
+                                onChange={(e) =>
+                                  updateInvoiceItem(item.id, "description", e.target.value)
+                                }
+                                placeholder="Item description"
+                                className="bg-input border-border h-8 text-sm"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Select
+                                value={item.type}
+                                onValueChange={(val) =>
+                                  updateInvoiceItem(item.id, "type", val as InvoiceItemType)
+                                }
+                              >
+                                <SelectTrigger className="bg-input border-border h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="bg-popover border-border">
+                                  <SelectItem value="PARTS">Parts</SelectItem>
+                                  <SelectItem value="LABOR">Labor</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={item.quantity}
+                                onChange={(e) =>
+                                  updateInvoiceItem(
+                                    item.id,
+                                    "quantity",
+                                    Number.parseInt(e.target.value) || 1
+                                  )
+                                }
+                                className="bg-input border-border h-8 text-sm text-center"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={item.unit_price}
+                                onChange={(e) =>
+                                  updateInvoiceItem(
+                                    item.id,
+                                    "unit_price",
+                                    Number.parseFloat(e.target.value) || 0
+                                  )
+                                }
+                                className="bg-input border-border h-8 text-sm text-right"
+                              />
+                            </TableCell>
+                            <TableCell className="text-right font-medium text-card-foreground">
+                              {formatCurrency(item.quantity * item.unit_price)}
+                            </TableCell>
+                            <TableCell>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeInvoiceItem(item.id)}
+                                className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                    {invoiceItemsList.length > 0 && (
+                      <TableFooter className="bg-muted/20">
+                        <TableRow className="border-border">
+                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                            Parts Subtotal
+                          </TableCell>
+                          <TableCell className="text-right font-medium text-card-foreground">
+                            {formatCurrency(partsTotal)}
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
+                        <TableRow className="border-border">
+                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                            Labor Subtotal
+                          </TableCell>
+                          <TableCell className="text-right font-medium text-card-foreground">
+                            {formatCurrency(laborTotal)}
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
+                        <TableRow className="border-t-2 border-border">
+                          <TableCell
+                            colSpan={4}
+                            className="text-right font-semibold text-card-foreground"
+                          >
+                            Total Estimate
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-lg text-primary">
+                            {formatCurrency(calculateTotal())}
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </TableFooter>
+                    )}
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Column - Customer & Vehicle */}
+          <div className="space-y-6">
+            {/* Customer Info */}
+            {customer && (
+              <Card className="bg-card border-border">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-semibold text-card-foreground flex items-center gap-2">
+                    <User className="h-4 w-4 text-primary" />
+                    Customer Info
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="font-semibold text-card-foreground">{customer.name}</p>
+                  </div>
+                  <Separator className="bg-border" />
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3 text-sm">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">{customer.email}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-sm">
+                      <Phone className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">{customer.phone}</span>
+                    </div>
+                    <div className="flex items-start gap-3 text-sm">
+                      <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                      <span className="text-muted-foreground">{customer.address}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Vehicle Info */}
+            {vehicle && (
+              <Card className="bg-card border-border">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-semibold text-card-foreground flex items-center gap-2">
+                    <Car className="h-4 w-4 text-primary" />
+                    Vehicle Info
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="font-semibold text-card-foreground">
+                      {vehicle.year} {vehicle.make} {vehicle.model}
+                    </p>
+                  </div>
+                  <Separator className="bg-border" />
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">
+                        Reg Number
+                      </p>
+                      <p className="font-mono font-semibold text-card-foreground">
+                        {vehicle.reg_number}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground text-xs uppercase tracking-wider mb-1">
+                        Mileage In
+                      </p>
+                      <p className="font-semibold text-card-foreground flex items-center gap-1">
+                        <Gauge className="h-3 w-3" />
+                        {job.mileage_in.toLocaleString()} mi
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+    </WorkshopLayout>
+  )
+}
