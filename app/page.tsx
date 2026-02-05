@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Clock, DollarSign, Car, Wrench } from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { StatCard } from "@/components/stat-card"
-import { UrgentJobsList } from "@/components/urgent-jobs-list"
-import { getTodaysJobs, getPendingRevenue, getActiveVehiclesCount, jobs } from "@/lib/data"
+import { useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import { Car, Clock, DollarSign, Wrench } from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { StatCard } from "@/components/stat-card";
+import { UrgentJobsList } from "@/components/urgent-jobs-list";
+import {
+  getActiveVehiclesCount,
+  getPendingRevenue,
+  getTodaysJobs,
+  jobs,
+} from "@/lib/data";
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -14,20 +19,35 @@ function formatCurrency(amount: number): string {
     currency: "USD",
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(amount)
+  }).format(amount);
 }
 
 export default function DashboardPage() {
-  const todaysJobsCount = getTodaysJobs().length
-  const pendingRevenue = getPendingRevenue()
-  const activeVehicles = getActiveVehiclesCount()
-  const activeJobsCount = jobs.filter((j) => j.status !== "COMPLETED").length
+  const todaysJobsCount = getTodaysJobs().length;
+  const pendingRevenue = getPendingRevenue();
+  const activeVehicles = getActiveVehiclesCount();
+  const activeJobsCount = jobs.filter((j) => j.status !== "COMPLETED").length;
 
   useEffect(() => {
+    // Add these two lines
+    console.log("DEBUG URL:", process.env.NEXT_PUBLIC_SUPABASE_URL);
+    console.log(
+      "DEBUG KEY:",
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? "Key exists" : "Key missing",
+    );
+
     console.log("Testing Supabase connection...");
-    supabase.from('customer').select('*').then(({ data, error }) => {
-      if (error) console.error('Supabase Error:', error);
-      else console.log('Supabase Connected! Customers:', data);
+    supabase.from("customer").select("*").then(({ data, error }) => {
+      if (error) {
+        // CHANGE THIS LINE: Use JSON.stringify to see the full error details
+        console.error(
+          "Supabase Error Details:",
+          JSON.stringify(error, null, 2),
+        );
+        console.error("Error Message:", error.message);
+      } else {
+        console.log("Supabase Connected! Customers:", data);
+      }
     });
   }, []);
 
@@ -40,7 +60,8 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="text-sm text-muted-foreground">
-            Welcome back. Here&apos;s what&apos;s happening in your workshop today.
+            Welcome back. Here&apos;s what&apos;s happening in your workshop
+            today.
           </p>
         </div>
 
@@ -72,5 +93,5 @@ export default function DashboardPage() {
         <UrgentJobsList />
       </div>
     </WorkshopLayout>
-  )
+  );
 }
