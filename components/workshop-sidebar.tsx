@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   ChevronLeft,
+  Car,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,7 @@ const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/jobs", label: "Active Jobs", icon: Wrench },
   { href: "/calendar", label: "Calendar", icon: Calendar },
+  { href: "/vehicle-history", label: "Vehicle History", icon: Car },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/finances", label: "Finances", icon: DollarSign },
 ]

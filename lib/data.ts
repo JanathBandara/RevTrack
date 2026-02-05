@@ -28,6 +28,8 @@ export interface Vehicle {
   make: string
   model: string
   year: number
+  current_mileage: number
+  last_service_date: Date | null
 }
 
 // job table (linked to vehicle via vehicle_id)
@@ -111,6 +113,8 @@ export const vehicles: Vehicle[] = [
     make: "Toyota",
     model: "Camry",
     year: 2020,
+    current_mileage: 45000,
+    last_service_date: new Date("2026-01-27"),
   },
   {
     id: "veh-2",
@@ -119,6 +123,8 @@ export const vehicles: Vehicle[] = [
     make: "Ford",
     model: "F-150",
     year: 2019,
+    current_mileage: 62500,
+    last_service_date: new Date("2026-01-28"),
   },
   {
     id: "veh-3",
@@ -127,6 +133,8 @@ export const vehicles: Vehicle[] = [
     make: "Honda",
     model: "Civic",
     year: 2021,
+    current_mileage: 28000,
+    last_service_date: new Date("2026-01-26"),
   },
   {
     id: "veh-4",
@@ -135,6 +143,8 @@ export const vehicles: Vehicle[] = [
     make: "BMW",
     model: "X5",
     year: 2022,
+    current_mileage: 15000,
+    last_service_date: new Date("2026-01-23"),
   },
   {
     id: "veh-5",
@@ -143,6 +153,8 @@ export const vehicles: Vehicle[] = [
     make: "Chevrolet",
     model: "Silverado",
     year: 2018,
+    current_mileage: 78000,
+    last_service_date: new Date("2026-01-27"),
   },
   {
     id: "veh-6",
@@ -151,6 +163,8 @@ export const vehicles: Vehicle[] = [
     make: "Tesla",
     model: "Model 3",
     year: 2023,
+    current_mileage: 8000,
+    last_service_date: new Date("2026-01-29"),
   },
 ]
 
@@ -612,9 +626,44 @@ export function searchCustomers(query: string): Customer[] {
   )
 }
 
+export function searchVehicles(query: string): Vehicle[] {
+  const lowerQuery = query.toLowerCase()
+  return vehicles.filter(
+    (v) =>
+      v.reg_number.toLowerCase().includes(lowerQuery) ||
+      v.make.toLowerCase().includes(lowerQuery) ||
+      v.model.toLowerCase().includes(lowerQuery)
+  )
+}
+
 export function getJobsByScheduledDate(date: Date): ReturnType<typeof getJobsWithDetails> {
   const dateKey = date.toISOString().split("T")[0]
   return getJobsWithDetails().filter(
     (job) => job.scheduled_date.toISOString().split("T")[0] === dateKey
   )
+}
+
+export function getJobsByVehicleId(vehicleId: string): ReturnType<typeof getJobsWithDetails> {
+  return getJobsWithDetails().filter((job) => job.vehicle_id === vehicleId)
+}
+
+export function updateVehicleOwner(vehicleId: string, newCustomerId: string): void {
+  const vehicle = getVehicleById(vehicleId)
+  if (vehicle) {
+    vehicle.customer_id = newCustomerId
+  }
+}
+
+export function updateVehicleMileage(vehicleId: string, mileage: number): void {
+  const vehicle = getVehicleById(vehicleId)
+  if (vehicle) {
+    vehicle.current_mileage = mileage
+  }
+}
+
+export function updateVehicleServiceDate(vehicleId: string, date: Date): void {
+  const vehicle = getVehicleById(vehicleId)
+  if (vehicle) {
+    vehicle.last_service_date = date
+  }
 }
