@@ -1,0 +1,456 @@
+"use client"
+
+import * as React from "react"
+import { Trash2, Plus, Edit2, Check, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import type { Customer, Vehicle } from "@/lib/data"
+import { customers, vehicles, jobs, getJobsByVehicleId } from "@/lib/data"
+
+interface CustomerDetailsModalProps {
+  customer: Customer | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function CustomerDetailsModal({
+  customer,
+  open,
+  onOpenChange,
+}: CustomerDetailsModalProps) {
+  const [editMode, setEditMode] = React.useState(false)
+  const [showDeleteAlert, setShowDeleteAlert] = React.useState(false)
+  const [showAddVehicle, setShowAddVehicle] = React.useState(false)
+
+  // Edit state
+  const [editName, setEditName] = React.useState(customer?.name || "")
+  const [editPhone, setEditPhone] = React.useState(customer?.phone || "")
+  const [editEmail, setEditEmail] = React.useState(customer?.email || "")
+  const [editAddress, setEditAddress] = React.useState(customer?.address || "")
+
+  // Add vehicle state
+  const [newVehicleRegNumber, setNewVehicleRegNumber] = React.useState("")
+  const [newVehicleMake, setNewVehicleMake] = React.useState("")
+  const [newVehicleModel, setNewVehicleModel] = React.useState("")
+  const [newVehicleYear, setNewVehicleYear] = React.useState("")
+  const [newVehicleMileage, setNewVehicleMileage] = React.useState("")
+
+  const customerVehicles = customer ? vehicles.filter((v) => v.customer_id === customer.id) : []
+
+  React.useEffect(() => {
+    if (customer) {
+      setEditName(customer.name)
+      setEditPhone(customer.phone)
+      setEditEmail(customer.email)
+      setEditAddress(customer.address)
+    }
+  }, [customer])
+
+  const handleSaveEdit = () => {
+    if (!customer) return
+    if (!editName || !editPhone || !editEmail) {
+      alert("Please fill in all required fields")
+      return
+    }
+
+    customer.name = editName
+    customer.phone = editPhone
+    customer.email = editEmail
+    customer.address = editAddress
+    setEditMode(false)
+  }
+
+  const handleDeleteCustomer = () => {
+    if (!customer) return
+
+    // Remove customer from array
+    const customerIndex = customers.findIndex((c) => c.id === customer.id)
+    if (customerIndex > -1) {
+      customers.splice(customerIndex, 1)
+    }
+
+    // Remove customer's vehicles
+    const vehicleIndices = vehicles
+      .map((v, i) => (v.customer_id === customer.id ? i : -1))
+      .filter((i) => i !== -1)
+
+    for (let i = vehicleIndices.length - 1; i >= 0; i--) {
+      vehicles.splice(vehicleIndices[i], 1)
+    }
+
+    setShowDeleteAlert(false)
+    onOpenChange(false)
+  }
+
+  const handleAddVehicle = () => {
+    if (!customer) return
+    if (!newVehicleRegNumber || !newVehicleMake || !newVehicleModel || !newVehicleYear) {
+      alert("Please fill in all required vehicle fields")
+      return
+    }
+
+    const id = `veh-${Date.now()}`
+    const newVehicle: Vehicle = {
+      id,
+      customer_id: customer.id,
+      reg_number: newVehicleRegNumber.toUpperCase(),
+      make: newVehicleMake,
+      model: newVehicleModel,
+      year: parseInt(newVehicleYear),
+      current_mileage: newVehicleMileage ? parseInt(newVehicleMileage) : 0,
+      last_service_date: null,
+    }
+
+    vehicles.push(newVehicle)
+
+    // Reset form
+    setNewVehicleRegNumber("")
+    setNewVehicleMake("")
+    setNewVehicleModel("")
+    setNewVehicleYear("")
+    setNewVehicleMileage("")
+    setShowAddVehicle(false)
+  }
+
+  if (!customer) return null
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto bg-card border-border">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-foreground">{customer.name}</DialogTitle>
+                <DialogDescription className="text-muted-foreground">
+                  Manage customer details and vehicles
+                </DialogDescription>
+              </div>
+              <div className="flex gap-2">
+                {editMode ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditMode(false)}
+                      className="border-border text-foreground"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleSaveEdit}
+                      className="bg-primary text-primary-foreground"
+                    >
+                      <Check className="h-4 w-4 mr-1" />
+                      Save
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditMode(true)}
+                      className="border-border text-foreground"
+                    >
+                      <Edit2 className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setShowDeleteAlert(true)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4">
+            {/* Customer Details */}
+            <div className="space-y-4">
+              <h3 className="font-semibold text-foreground">Customer Information</h3>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="text-foreground text-sm">
+                    Name *
+                  </Label>
+                  {editMode ? (
+                    <Input
+                      id="name"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  ) : (
+                    <p className="text-foreground">{customer.name}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="text-foreground text-sm">
+                    Phone *
+                  </Label>
+                  {editMode ? (
+                    <Input
+                      id="phone"
+                      value={editPhone}
+                      onChange={(e) => setEditPhone(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  ) : (
+                    <p className="text-foreground">{customer.phone}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-foreground text-sm">
+                    Email *
+                  </Label>
+                  {editMode ? (
+                    <Input
+                      id="email"
+                      type="email"
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  ) : (
+                    <p className="text-foreground">{customer.email}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="address" className="text-foreground text-sm">
+                    Address
+                  </Label>
+                  {editMode ? (
+                    <Input
+                      id="address"
+                      value={editAddress}
+                      onChange={(e) => setEditAddress(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  ) : (
+                    <p className="text-foreground text-sm">{customer.address}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Vehicles Section */}
+            <div className="space-y-4 border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-foreground">Vehicles</h3>
+                {!editMode && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowAddVehicle(!showAddVehicle)}
+                    className="border-primary text-primary hover:bg-primary/10"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Vehicle
+                  </Button>
+                )}
+              </div>
+
+              {/* Add Vehicle Form */}
+              {showAddVehicle && (
+                <Card className="bg-muted/30 border-border p-4">
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="new-reg" className="text-foreground text-sm">
+                        Registration Number *
+                      </Label>
+                      <Input
+                        id="new-reg"
+                        placeholder="ABC-1234"
+                        value={newVehicleRegNumber}
+                        onChange={(e) => setNewVehicleRegNumber(e.target.value)}
+                        className="bg-input border-border text-foreground"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="new-make" className="text-foreground text-sm">
+                          Make *
+                        </Label>
+                        <Input
+                          id="new-make"
+                          placeholder="Toyota"
+                          value={newVehicleMake}
+                          onChange={(e) => setNewVehicleMake(e.target.value)}
+                          className="bg-input border-border text-foreground"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="new-model" className="text-foreground text-sm">
+                          Model *
+                        </Label>
+                        <Input
+                          id="new-model"
+                          placeholder="Camry"
+                          value={newVehicleModel}
+                          onChange={(e) => setNewVehicleModel(e.target.value)}
+                          className="bg-input border-border text-foreground"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="new-year" className="text-foreground text-sm">
+                          Year *
+                        </Label>
+                        <Input
+                          id="new-year"
+                          type="number"
+                          placeholder="2020"
+                          value={newVehicleYear}
+                          onChange={(e) => setNewVehicleYear(e.target.value)}
+                          className="bg-input border-border text-foreground"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="new-mileage" className="text-foreground text-sm">
+                          Initial Mileage
+                        </Label>
+                        <Input
+                          id="new-mileage"
+                          type="number"
+                          placeholder="0"
+                          value={newVehicleMileage}
+                          onChange={(e) => setNewVehicleMileage(e.target.value)}
+                          className="bg-input border-border text-foreground"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 justify-end pt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowAddVehicle(false)}
+                        className="border-border text-foreground"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={handleAddVehicle}
+                        className="bg-primary text-primary-foreground"
+                      >
+                        Add Vehicle
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
+              {/* Vehicles List */}
+              {customerVehicles.length > 0 ? (
+                <div className="space-y-2">
+                  {customerVehicles.map((vehicle) => {
+                    const vehicleJobs = getJobsByVehicleId(vehicle.id)
+                    const activeJobs = vehicleJobs.filter(
+                      (j) => j.status !== "COMPLETED" && j.status !== "DELIVERED"
+                    ).length
+
+                    return (
+                      <Card key={vehicle.id} className="bg-muted/30 border-border p-3">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="font-semibold text-foreground">
+                                {vehicle.year} {vehicle.make} {vehicle.model}
+                              </p>
+                              <Badge variant="outline" className="text-xs font-mono">
+                                {vehicle.reg_number}
+                              </Badge>
+                              {activeJobs > 0 && (
+                                <Badge className="bg-chart-2/20 text-chart-2 border-chart-2/30 text-xs">
+                                  {activeJobs} active
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-muted-foreground space-y-1">
+                              <p>Mileage: {vehicle.current_mileage.toLocaleString()} km</p>
+                              {vehicle.last_service_date && (
+                                <p>
+                                  Last Service:{" "}
+                                  {new Date(vehicle.last_service_date).toLocaleDateString()}
+                                </p>
+                              )}
+                              <p>Total Jobs: {vehicleJobs.length}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  No vehicles added yet. Add one to get started.
+                </p>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Customer?</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              This will delete {customer.name} and all associated vehicles and jobs. This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex gap-3 justify-end">
+            <AlertDialogCancel className="border-border text-foreground">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteCustomer}
+              className="bg-destructive text-destructive-foreground"
+            >
+              Delete
+            </AlertDialogAction>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
