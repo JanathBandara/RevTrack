@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../src/types/database";
 
 // These specifically look for VITE_ prefixed variables
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,4 +9,4 @@ if (!supabaseUrl || !supabaseKey) {
     throw new Error("Missing Supabase Environment Variables");
 }
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = createClient<Database>(supabaseUrl, supabaseKey);

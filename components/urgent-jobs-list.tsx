@@ -5,11 +5,14 @@ import { Clock, AlertTriangle, Car, ArrowRight } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { getUrgentJobs } from "@/lib/data"
-import type { Job, Vehicle, Customer, JobStatus } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
-const statusConfig: Record<JobStatus, { label: string; className: string }> = {
+// Define simple types for props since we detached from lib/data
+interface UrgentJobsListProps {
+  jobs: any[]; // We accept the real jobs array here
+}
+
+const statusConfig: Record<string, { label: string; className: string }> = {
   PENDING: {
     label: "Pending",
     className: "bg-chart-3/20 text-chart-3 border-chart-3/30",
@@ -32,7 +35,10 @@ const statusConfig: Record<JobStatus, { label: string; className: string }> = {
   },
 }
 
-function formatDate(date: Date): string {
+function formatDate(dateString: string | null): string {
+  if (!dateString) return "No Date";
+  
+  const date = new Date(dateString);
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const compareDate = new Date(date)
@@ -48,15 +54,14 @@ function formatDate(date: Date): string {
   return `In ${diffDays} days`
 }
 
-interface JobWithDetails extends Job {
-  vehicle?: Vehicle
-  customer?: Customer
-}
-
-function UrgentJobCard({ job }: { job: JobWithDetails }) {
-  const status = statusConfig[job.status]
+function UrgentJobCard({ job }: { job: any }) {
+  // Safe fallback if status is missing or doesn't match config
+  const status = statusConfig[job.status] || statusConfig['PENDING']; 
   const dueText = formatDate(job.scheduled_date)
-  const isOverdue = new Date(job.scheduled_date) < new Date()
+  
+  const isOverdue = job.scheduled_date 
+    ? new Date(job.scheduled_date) < new Date() 
+    : false;
 
   return (
     <Link href={`/jobs/${job.id}`} className="block">
@@ -103,8 +108,20 @@ function UrgentJobCard({ job }: { job: JobWithDetails }) {
   )
 }
 
-export function UrgentJobsList() {
-  const urgentJobs = getUrgentJobs()
+export function UrgentJobsList({ jobs = [] }: UrgentJobsListProps) {
+  
+  // Filter Logic: 
+  // 1. Must NOT be Completed or Delivered
+  // 2. Sort by date (Oldest/Overdue first)
+  // 3. Take top 5
+  const urgentJobs = jobs
+    .filter(j => j.status !== 'COMPLETED' && j.status !== 'DELIVERED')
+    .sort((a, b) => {
+      const dateA = new Date(a.scheduled_date || 9999999999999).getTime();
+      const dateB = new Date(b.scheduled_date || 9999999999999).getTime();
+      return dateA - dateB;
+    })
+    .slice(0, 5);
 
   return (
     <Card className="bg-card border-border">
