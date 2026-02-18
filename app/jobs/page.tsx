@@ -1,17 +1,15 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import { LayoutGrid, List, Filter } from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { JobCard } from "@/components/job-card"
-import { AddJobModal } from "@/components/add-job-modal"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { cn } from "@/lib/utils"
-import {
-  getJobsWithDetails,
-  type JobStatus,
-} from "@/lib/data"
+import { useState } from "react";
+import { Filter, LayoutGrid, List } from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { JobCard } from "@/components/job-card";
+import { AddJobModal } from "@/components/add-job-modal";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { type JobStatus } from "@/lib/data";
+import { useAllJobs } from "@/hooks/useAllJobs";
 
 const statusColumns: { status: JobStatus; label: string; color: string }[] = [
   { status: "PENDING", label: "Pending", color: "bg-chart-3" },
@@ -19,14 +17,34 @@ const statusColumns: { status: JobStatus; label: string; color: string }[] = [
   { status: "WAITING_PARTS", label: "Waiting Parts", color: "bg-chart-4" },
   { status: "COMPLETED", label: "Completed", color: "bg-primary" },
   { status: "DELIVERED", label: "Delivered", color: "bg-chart-5" },
-]
+];
 
 export default function JobsPage() {
-  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban")
-  const allJobs = getJobsWithDetails()
+  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
+  const { jobs: allJobs, loading, error } = useAllJobs();
 
   const getJobsByStatus = (status: JobStatus) => {
-    return allJobs.filter((job) => job.status === status)
+    return allJobs.filter((job) => job.status === status);
+  };
+
+  if (loading) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center">
+          Loading Jobs...
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center text-red-500">
+          Error loading jobs: {error}
+        </div>
+      </WorkshopLayout>
+    );
   }
 
   return (
@@ -52,7 +70,7 @@ export default function JobsPage() {
                 onClick={() => setViewMode("kanban")}
                 className={cn(
                   "h-8 px-3",
-                  viewMode === "kanban" && "bg-card shadow-sm"
+                  viewMode === "kanban" && "bg-card shadow-sm",
                 )}
               >
                 <LayoutGrid className="h-4 w-4" />
@@ -63,7 +81,7 @@ export default function JobsPage() {
                 onClick={() => setViewMode("list")}
                 className={cn(
                   "h-8 px-3",
-                  viewMode === "list" && "bg-card shadow-sm"
+                  viewMode === "list" && "bg-card shadow-sm",
                 )}
               >
                 <List className="h-4 w-4" />
@@ -79,7 +97,7 @@ export default function JobsPage() {
           <div className="overflow-x-auto pb-4 -mx-4 px-4 md:mx-0 md:px-0">
             <div className="flex gap-4 min-w-max lg:min-w-0 lg:grid lg:grid-cols-5">
               {statusColumns.map((column) => {
-                const columnJobs = getJobsByStatus(column.status)
+                const columnJobs = getJobsByStatus(column.status);
                 return (
                   <div
                     key={column.status}
@@ -88,7 +106,9 @@ export default function JobsPage() {
                     {/* Column Header */}
                     <div className="flex items-center justify-between p-3 border-b border-border">
                       <div className="flex items-center gap-2">
-                        <div className={cn("h-2 w-2 rounded-full", column.color)} />
+                        <div
+                          className={cn("h-2 w-2 rounded-full", column.color)}
+                        />
                         <span className="font-semibold text-sm text-card-foreground">
                           {column.label}
                         </span>
@@ -100,24 +120,26 @@ export default function JobsPage() {
 
                     {/* Column Content */}
                     <div className="flex-1 p-3 space-y-3 max-h-[calc(100vh-280px)] overflow-y-auto">
-                      {columnJobs.length === 0 ? (
-                        <div className="text-center py-8 text-muted-foreground text-sm">
-                          No jobs
-                        </div>
-                      ) : (
-                        columnJobs.map((job) => (
-                          <JobCard
-                            key={job.id}
-                            job={job}
-                            vehicle={job.vehicle}
-                            customer={job.customer}
-                            variant="compact"
-                          />
-                        ))
-                      )}
+                      {columnJobs.length === 0
+                        ? (
+                          <div className="text-center py-8 text-muted-foreground text-sm">
+                            No jobs
+                          </div>
+                        )
+                        : (
+                          columnJobs.map((job) => (
+                            <JobCard
+                              key={job.id}
+                              job={job}
+                              vehicle={job.vehicle as any}
+                              customer={(job as any).customer}
+                              variant="compact"
+                            />
+                          ))
+                        )}
                     </div>
                   </div>
-                )
+                );
               })}
             </div>
           </div>
@@ -130,8 +152,8 @@ export default function JobsPage() {
               <JobCard
                 key={job.id}
                 job={job}
-                vehicle={job.vehicle}
-                customer={job.customer}
+                vehicle={job.vehicle as any}
+                customer={(job as any).customer}
                 variant="full"
               />
             ))}
@@ -139,5 +161,5 @@ export default function JobsPage() {
         )}
       </div>
     </WorkshopLayout>
-  )
+  );
 }

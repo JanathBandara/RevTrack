@@ -1,59 +1,56 @@
-"use client"
+"use client";
 
-import { notFound, useParams } from "next/navigation"
-import Link from "next/link"
-import { useState, useRef, useEffect } from "react"
+import { notFound, useParams } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Car,
-  User,
-  Phone,
-  Mail,
-  MapPin,
   Clock,
   FileText,
-  Wrench,
-  Receipt,
-  Plus,
-  Trash2,
-  Printer,
-  Save,
   Gauge,
-} from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Printer,
+  Receipt,
+  Save,
+  Trash2,
+  User,
+  Wrench,
+} from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
-  TableFooter,
-} from "@/components/ui/table"
-import { cn } from "@/lib/utils"
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
+import { useJobDetail } from "@/hooks/useJobDetail";
 import {
-  getJobById,
-  getVehicleById,
-  getCustomerByVehicleId,
-  getInvoiceByJobId,
-  getInvoiceItemsByInvoiceId,
   type InvoiceItem,
-  type JobStatus,
   type InvoiceItemType,
-} from "@/lib/data"
+  type JobStatus,
+} from "@/lib/data";
 
 const statusConfig: Record<
   JobStatus,
@@ -79,110 +76,148 @@ const statusConfig: Record<
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
   },
-}
+};
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-  }).format(amount)
+  }).format(amount);
 }
 
-function formatDate(date: Date): string {
+function formatDate(dateValue: string | Date | null | undefined): string {
+  if (!dateValue) return "Not Scheduled"; // Catch null or undefined
+
+  const date = new Date(dateValue);
+
+  // Catch invalid date strings
+  if (isNaN(date.getTime())) return "Invalid Date";
+
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(date)
+  }).format(date);
 }
-
 export default function JobDetailPage() {
-  const params = useParams()
-  const id = params.id as string
+  const params = useParams();
+  const id = params.id as string;
 
-  const job = getJobById(id)
-  const printRef = useRef<HTMLDivElement>(null)
+  const { job, loading, error, refreshJob } = useJobDetail(id);
+  const printRef = useRef<HTMLDivElement>(null);
 
   // Editable state
-  const [mechanicNotes, setMechanicNotes] = useState("")
-  const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([])
-  const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING")
+  const [mechanicNotes, setMechanicNotes] = useState("");
+  const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
+  const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
 
   // Load initial data
   useEffect(() => {
     if (job) {
-      setMechanicNotes(job.mechanic_notes)
-      setCurrentStatus(job.status)
-      const invoice = getInvoiceByJobId(job.id)
-      if (invoice) {
-        const items = getInvoiceItemsByInvoiceId(invoice.id)
-        setInvoiceItemsList(items)
+      setMechanicNotes(job.mechanic_notes || "");
+      setCurrentStatus(job.status);
+
+      // Map the nested invoice_items from Supabase!
+      // Supabase returns 'invoice' as an array, so we grab the first one [0]
+      if (job.invoice && job.invoice.length > 0) {
+        setInvoiceItemsList(job.invoice[0].invoice_items || []);
+      } else {
+        setInvoiceItemsList([]);
       }
     }
-  }, [job])
+  }, [job]);
 
-  if (!job) {
-    notFound()
+  const handleSave = async () => {
+    try {
+      const { error } = await supabase
+        .from("job")
+        .update({
+          mechanic_notes: mechanicNotes,
+          status: currentStatus,
+        })
+        .eq("id", id);
+
+      if (error) throw error;
+
+      alert("Changes saved successfully!");
+      refreshJob(); // Reload data to ensure sync
+    } catch (err: any) {
+      console.error("Error saving job:", err);
+      alert(`Error saving: ${err.message}`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center">
+          Loading Job Details...
+        </div>
+      </WorkshopLayout>
+    );
   }
 
-  const vehicle = getVehicleById(job.vehicle_id)
-  const customer = vehicle ? getCustomerByVehicleId(job.vehicle_id) : undefined
-  const invoice = getInvoiceByJobId(job.id)
-  const status = statusConfig[currentStatus]
+  if (error || !job) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center text-red-500">
+          Error loading job: {error || "Job not found"}
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  const vehicle = job.vehicle;
+  const customer = vehicle?.customer;
+  const status = statusConfig[currentStatus];
 
   const calculateTotal = () =>
-    invoiceItemsList.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    invoiceItemsList.reduce(
+      (sum, item) => sum + item.quantity * item.unit_price,
+      0,
+    );
 
   const partsTotal = invoiceItemsList
     .filter((item) => item.type === "PARTS")
-    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const laborTotal = invoiceItemsList
     .filter((item) => item.type === "LABOR")
-    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const addInvoiceItem = () => {
+    // For now, we only update local state for invoice items as per instructions
     const newItem: InvoiceItem = {
       id: `item-new-${Date.now()}`,
-      invoice_id: invoice?.id || "",
+      invoice_id: job.invoice?.[0]?.id || "", // Fallback if no invoice exists yet
       description: "",
       quantity: 1,
       unit_price: 0,
       type: "LABOR",
-    }
-    setInvoiceItemsList([...invoiceItemsList, newItem])
-  }
+    };
+    setInvoiceItemsList([...invoiceItemsList, newItem]);
+  };
 
   const updateInvoiceItem = (
     id: string,
     field: keyof InvoiceItem,
-    value: string | number
+    value: string | number,
   ) => {
     setInvoiceItemsList(
       invoiceItemsList.map((item) =>
         item.id === id ? { ...item, [field]: value } : item
-      )
-    )
-  }
+      ),
+    );
+  };
 
   const removeInvoiceItem = (id: string) => {
-    setInvoiceItemsList(invoiceItemsList.filter((item) => item.id !== id))
-  }
+    setInvoiceItemsList(invoiceItemsList.filter((item) => item.id !== id));
+  };
 
   const handlePrint = () => {
-    window.print()
-  }
-
-  const handleSave = () => {
-    // In a real app, this would save to the database
-    console.log("Saving:", {
-      mechanicNotes,
-      invoiceItemsList,
-      currentStatus,
-    })
-    alert("Changes saved successfully!")
-  }
+    window.print();
+  };
 
   return (
     <WorkshopLayout>
@@ -239,7 +274,9 @@ export default function JobDetailPage() {
                   <td className="py-2">{item.description}</td>
                   <td className="text-center py-2">{item.type}</td>
                   <td className="text-center py-2">{item.quantity}</td>
-                  <td className="text-right py-2">{formatCurrency(item.unit_price)}</td>
+                  <td className="text-right py-2">
+                    {formatCurrency(item.unit_price)}
+                  </td>
                   <td className="text-right py-2">
                     {formatCurrency(item.quantity * item.unit_price)}
                   </td>
@@ -251,19 +288,25 @@ export default function JobDetailPage() {
                 <td colSpan={4} className="text-right py-2">
                   Parts Subtotal:
                 </td>
-                <td className="text-right py-2">{formatCurrency(partsTotal)}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(partsTotal)}
+                </td>
               </tr>
               <tr>
                 <td colSpan={4} className="text-right py-2">
                   Labor Subtotal:
                 </td>
-                <td className="text-right py-2">{formatCurrency(laborTotal)}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(laborTotal)}
+                </td>
               </tr>
               <tr className="border-t-2 border-black font-bold">
                 <td colSpan={4} className="text-right py-2">
                   Total:
                 </td>
-                <td className="text-right py-2">{formatCurrency(calculateTotal())}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(calculateTotal())}
+                </td>
               </tr>
             </tfoot>
           </table>
@@ -280,7 +323,10 @@ export default function JobDetailPage() {
         {/* Header */}
         <div className="flex flex-col gap-4">
           <Button variant="ghost" size="sm" asChild className="w-fit -ml-2">
-            <Link href="/jobs" className="text-muted-foreground hover:text-foreground">
+            <Link
+              href="/jobs"
+              className="text-muted-foreground hover:text-foreground"
+            >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Jobs
             </Link>
@@ -292,7 +338,10 @@ export default function JobDetailPage() {
                 <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
                   Job #{job.id.split("-")[1]}
                 </h1>
-                <Badge variant="outline" className={cn("text-xs", status.className)}>
+                <Badge
+                  variant="outline"
+                  className={cn("text-xs", status.className)}
+                >
                   {status.label}
                 </Badge>
               </div>
@@ -426,96 +475,108 @@ export default function JobDetailPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {invoiceItemsList.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={6}
-                            className="text-center text-muted-foreground py-8"
-                          >
-                            No items added yet. Click "Add Item" to start.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        invoiceItemsList.map((item) => (
-                          <TableRow key={item.id} className="border-border">
-                            <TableCell>
-                              <Input
-                                value={item.description}
-                                onChange={(e) =>
-                                  updateInvoiceItem(item.id, "description", e.target.value)
-                                }
-                                placeholder="Item description"
-                                className="bg-input border-border h-8 text-sm"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Select
-                                value={item.type}
-                                onValueChange={(val) =>
-                                  updateInvoiceItem(item.id, "type", val as InvoiceItemType)
-                                }
-                              >
-                                <SelectTrigger className="bg-input border-border h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="bg-popover border-border">
-                                  <SelectItem value="PARTS">Parts</SelectItem>
-                                  <SelectItem value="LABOR">Labor</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={item.quantity}
-                                onChange={(e) =>
-                                  updateInvoiceItem(
-                                    item.id,
-                                    "quantity",
-                                    Number.parseInt(e.target.value) || 1
-                                  )
-                                }
-                                className="bg-input border-border h-8 text-sm text-center"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={item.unit_price}
-                                onChange={(e) =>
-                                  updateInvoiceItem(
-                                    item.id,
-                                    "unit_price",
-                                    Number.parseFloat(e.target.value) || 0
-                                  )
-                                }
-                                className="bg-input border-border h-8 text-sm text-right"
-                              />
-                            </TableCell>
-                            <TableCell className="text-right font-medium text-card-foreground">
-                              {formatCurrency(item.quantity * item.unit_price)}
-                            </TableCell>
-                            <TableCell>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => removeInvoiceItem(item.id)}
-                                className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                      {invoiceItemsList.length === 0
+                        ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={6}
+                              className="text-center text-muted-foreground py-8"
+                            >
+                              No items added yet. Click "Add Item" to start.
                             </TableCell>
                           </TableRow>
-                        ))
-                      )}
+                        )
+                        : (
+                          invoiceItemsList.map((item) => (
+                            <TableRow key={item.id} className="border-border">
+                              <TableCell>
+                                <Input
+                                  value={item.description}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "description",
+                                      e.target.value,
+                                    )}
+                                  placeholder="Item description"
+                                  className="bg-input border-border h-8 text-sm"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Select
+                                  value={item.type}
+                                  onValueChange={(val) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "type",
+                                      val as InvoiceItemType,
+                                    )}
+                                >
+                                  <SelectTrigger className="bg-input border-border h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent className="bg-popover border-border">
+                                    <SelectItem value="PARTS">Parts</SelectItem>
+                                    <SelectItem value="LABOR">Labor</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={item.quantity}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "quantity",
+                                      Number.parseInt(e.target.value) || 1,
+                                    )}
+                                  className="bg-input border-border h-8 text-sm text-center"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.unit_price}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "unit_price",
+                                      Number.parseFloat(e.target.value) || 0,
+                                    )}
+                                  className="bg-input border-border h-8 text-sm text-right"
+                                />
+                              </TableCell>
+                              <TableCell className="text-right font-medium text-card-foreground">
+                                {formatCurrency(
+                                  item.quantity * item.unit_price,
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() =>
+                                    removeInvoiceItem(item.id)}
+                                  className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
                     </TableBody>
                     {invoiceItemsList.length > 0 && (
                       <TableFooter className="bg-muted/20">
                         <TableRow className="border-border">
-                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                          <TableCell
+                            colSpan={4}
+                            className="text-right text-muted-foreground"
+                          >
                             Parts Subtotal
                           </TableCell>
                           <TableCell className="text-right font-medium text-card-foreground">
@@ -524,7 +585,10 @@ export default function JobDetailPage() {
                           <TableCell />
                         </TableRow>
                         <TableRow className="border-border">
-                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                          <TableCell
+                            colSpan={4}
+                            className="text-right text-muted-foreground"
+                          >
                             Labor Subtotal
                           </TableCell>
                           <TableCell className="text-right font-medium text-card-foreground">
@@ -565,21 +629,29 @@ export default function JobDetailPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <p className="font-semibold text-card-foreground">{customer.name}</p>
+                    <p className="font-semibold text-card-foreground">
+                      {customer.name}
+                    </p>
                   </div>
                   <Separator className="bg-border" />
                   <div className="space-y-3">
                     <div className="flex items-center gap-3 text-sm">
                       <Mail className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">{customer.email}</span>
+                      <span className="text-muted-foreground">
+                        {customer.email}
+                      </span>
                     </div>
                     <div className="flex items-center gap-3 text-sm">
                       <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">{customer.phone}</span>
+                      <span className="text-muted-foreground">
+                        {customer.phone}
+                      </span>
                     </div>
                     <div className="flex items-start gap-3 text-sm">
                       <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                      <span className="text-muted-foreground">{customer.address}</span>
+                      <span className="text-muted-foreground">
+                        {customer.address}
+                      </span>
                     </div>
                   </div>
                 </CardContent>
@@ -628,5 +700,5 @@ export default function JobDetailPage() {
         </div>
       </div>
     </WorkshopLayout>
-  )
+  );
 }

@@ -4,9 +4,7 @@ import * as React from "react";
 import { Car, Mail, Phone, Search, User } from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { AddCustomerModal } from "@/components/add-customer-modal";
-// Note: Make sure AddCustomerModal is exported correctly from your component file
-// If you don't have CustomerDetailsModal yet, comment it out for now.
-// import { CustomerDetailsModal } from "@/components/customer-details-modal"
+import { CustomerDetailsModal } from "@/components/customer-details-modal";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -206,14 +204,11 @@ export default function CustomersPage() {
       </div>
 
       {/* Re-enable this when you have the component ready */}
-      {
-        /* <CustomerDetailsModal
+      <CustomerDetailsModal
         customer={selectedCustomer}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
       />
-      */
-      }
     </WorkshopLayout>
   );
 }
