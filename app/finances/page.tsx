@@ -1,10 +1,10 @@
-"use client"
+"use client";
 
-import { DollarSign, TrendingUp, Wrench, Package } from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { StatCard } from "@/components/stat-card"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Banknote, Package, TrendingUp, Wrench } from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { StatCard } from "@/components/stat-card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -12,73 +12,81 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { cn } from "@/lib/utils"
-import { getJobsWithDetails, calculateInvoiceTotal } from "@/lib/data"
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { calculateInvoiceTotal, getJobsWithDetails } from "@/lib/data";
 
 const statusConfig = {
-  PENDING: { label: "Pending", className: "bg-chart-3/20 text-chart-3 border-chart-3/30" },
-  IN_PROGRESS: { label: "In Progress", className: "bg-chart-2/20 text-chart-2 border-chart-2/30" },
-  WAITING_PARTS: { label: "Waiting Parts", className: "bg-chart-4/20 text-chart-4 border-chart-4/30" },
-  COMPLETED: { label: "Completed", className: "bg-primary/20 text-primary border-primary/30" },
-  DELIVERED: { label: "Delivered", className: "bg-chart-5/20 text-chart-5 border-chart-5/30" },
-}
+  PENDING: {
+    label: "Pending",
+    className: "bg-chart-3/20 text-chart-3 border-chart-3/30",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    className: "bg-chart-2/20 text-chart-2 border-chart-2/30",
+  },
+  WAITING_PARTS: {
+    label: "Waiting Parts",
+    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+  },
+  COMPLETED: {
+    label: "Completed",
+    className: "bg-primary/20 text-primary border-primary/30",
+  },
+  DELIVERED: {
+    label: "Delivered",
+    className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+  },
+};
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
+import { formatCurrency } from "@/lib/formatters";
 
 export default function FinancesPage() {
   // Get all jobs with their related data
-  const jobsWithDetails = getJobsWithDetails()
+  const jobsWithDetails = getJobsWithDetails();
 
   // Calculate totals
   const completedJobs = jobsWithDetails.filter(
-    (j) => j.status === "COMPLETED" || j.status === "DELIVERED"
-  )
+    (j) => j.status === "COMPLETED" || j.status === "DELIVERED",
+  );
   const pendingJobs = jobsWithDetails.filter(
-    (j) => j.status !== "COMPLETED" && j.status !== "DELIVERED"
-  )
+    (j) => j.status !== "COMPLETED" && j.status !== "DELIVERED",
+  );
 
   const completedRevenue = completedJobs.reduce(
     (sum, job) => sum + calculateInvoiceTotal(job.invoiceItems || []),
-    0
-  )
+    0,
+  );
 
   const pendingRevenue = pendingJobs.reduce(
     (sum, job) => sum + calculateInvoiceTotal(job.invoiceItems || []),
-    0
-  )
+    0,
+  );
 
   const totalParts = jobsWithDetails.reduce((sum, job) => {
-    const items = job.invoiceItems || []
+    const items = job.invoiceItems || [];
     return (
       sum +
       items
         .filter((item) => item.type === "PARTS")
         .reduce((itemSum, item) => itemSum + item.quantity * item.unit_price, 0)
-    )
-  }, 0)
+    );
+  }, 0);
 
   const totalLabor = jobsWithDetails.reduce((sum, job) => {
-    const items = job.invoiceItems || []
+    const items = job.invoiceItems || [];
     return (
       sum +
       items
         .filter((item) => item.type === "LABOR")
         .reduce((itemSum, item) => itemSum + item.quantity * item.unit_price, 0)
-    )
-  }, 0)
+    );
+  }, 0);
 
   // Recent invoices (sorted by date)
   const recentJobs = [...jobsWithDetails]
     .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
-    .slice(0, 10)
+    .slice(0, 10);
 
   return (
     <WorkshopLayout>
@@ -98,7 +106,7 @@ export default function FinancesPage() {
           <StatCard
             title="Completed Revenue"
             value={formatCurrency(completedRevenue)}
-            icon={<DollarSign className="h-5 w-5" />}
+            icon={<Banknote className="h-5 w-5" />}
           />
           <StatCard
             title="Pending Revenue"
@@ -129,16 +137,24 @@ export default function FinancesPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/30 hover:bg-muted/30">
-                    <TableHead className="text-muted-foreground font-semibold">Job</TableHead>
-                    <TableHead className="text-muted-foreground font-semibold">Vehicle</TableHead>
-                    <TableHead className="text-muted-foreground font-semibold text-center">Status</TableHead>
-                    <TableHead className="text-muted-foreground font-semibold text-right">Amount</TableHead>
+                    <TableHead className="text-muted-foreground font-semibold">
+                      Job
+                    </TableHead>
+                    <TableHead className="text-muted-foreground font-semibold">
+                      Vehicle
+                    </TableHead>
+                    <TableHead className="text-muted-foreground font-semibold text-center">
+                      Status
+                    </TableHead>
+                    <TableHead className="text-muted-foreground font-semibold text-right">
+                      Amount
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {recentJobs.map((job) => {
-                    const status = statusConfig[job.status]
-                    const total = calculateInvoiceTotal(job.invoiceItems || [])
+                    const status = statusConfig[job.status];
+                    const total = calculateInvoiceTotal(job.invoiceItems || []);
 
                     return (
                       <TableRow key={job.id} className="border-border">
@@ -151,7 +167,10 @@ export default function FinancesPage() {
                             : "N/A"}
                         </TableCell>
                         <TableCell className="text-center">
-                          <Badge variant="outline" className={cn("text-[10px]", status.className)}>
+                          <Badge
+                            variant="outline"
+                            className={cn("text-[10px]", status.className)}
+                          >
                             {status.label}
                           </Badge>
                         </TableCell>
@@ -159,7 +178,7 @@ export default function FinancesPage() {
                           {formatCurrency(total)}
                         </TableCell>
                       </TableRow>
-                    )
+                    );
                   })}
                 </TableBody>
               </Table>
@@ -168,5 +187,5 @@ export default function FinancesPage() {
         </Card>
       </div>
     </WorkshopLayout>
-  )
+  );
 }

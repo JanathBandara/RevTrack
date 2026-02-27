@@ -78,12 +78,7 @@ const statusConfig: Record<
   },
 };
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(amount);
-}
+import { formatCurrency } from "@/lib/formatters";
 
 function formatDate(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return "Not Scheduled"; // Catch null or undefined

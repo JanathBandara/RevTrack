@@ -1,20 +1,12 @@
 "use client";
 
 import { useActiveJobs } from "@/hooks/useActiveJobs"; // 1. Import our new hook
-import { Car, Clock, DollarSign, Wrench } from "lucide-react";
+import { Banknote, Car, Clock, Wrench } from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { StatCard } from "@/components/stat-card";
 import { UrgentJobsList } from "@/components/urgent-jobs-list";
 
-// Helper function to format money (Sri Lankan Rupee or USD)
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "LKR", // Changed to LKR since you are in Sri Lanka
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+import { formatCurrency } from "@/lib/formatters";
 
 export default function DashboardPage() {
   // 2. Fetch Real Data
@@ -76,7 +68,7 @@ export default function DashboardPage() {
           <StatCard
             title="Pending Revenue"
             value={formatCurrency(pendingRevenue)}
-            icon={<DollarSign className="h-5 w-5" />}
+            icon={<Banknote className="h-5 w-5" />}
           />
           <StatCard
             title="Active Vehicles"
