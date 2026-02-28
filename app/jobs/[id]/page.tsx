@@ -106,6 +106,7 @@ export default function JobDetailPage() {
   const [mechanicNotes, setMechanicNotes] = useState("");
   const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
   const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
+  const [isSaving, setIsSaving] = useState(false);
 
   // Load initial data
   useEffect(() => {
@@ -125,7 +126,10 @@ export default function JobDetailPage() {
 
   const handleSave = async () => {
     try {
-      const { error } = await supabase
+      setIsSaving(true);
+
+      // 1. Update Job Details
+      const { error: jobError } = await supabase
         .from("job")
         .update({
           mechanic_notes: mechanicNotes,
@@ -133,13 +137,81 @@ export default function JobDetailPage() {
         })
         .eq("id", id);
 
-      if (error) throw error;
+      if (jobError) throw jobError;
+
+      // 2. Ensure Invoice Exists
+      let invoiceId = "";
+      // Check if job already has an invoice
+      const { data: existingInvoices, error: fetchInvoiceError } =
+        await supabase
+          .from("invoice")
+          .select("id")
+          .eq("job_id", id);
+
+      if (fetchInvoiceError) throw fetchInvoiceError;
+
+      if (existingInvoices && existingInvoices.length > 0) {
+        invoiceId = existingInvoices[0].id;
+      } else {
+        // Create new invoice
+        const { data: newInvoice, error: createInvoiceError } = await supabase
+          .from("invoice")
+          .insert({
+            job_id: id,
+            status: "UNPAID",
+            total_amount: 0,
+          })
+          .select()
+          .single();
+
+        if (createInvoiceError) throw createInvoiceError;
+        invoiceId = newInvoice.id;
+      }
+
+      // 3. The "Wipe and Replace" Sync for Invoice Items
+      // Delete existing items
+      const { error: deleteError } = await supabase
+        .from("invoice_items")
+        .delete()
+        .eq("invoice_id", invoiceId);
+
+      if (deleteError) throw deleteError;
+
+      // Insert new items
+      if (invoiceItemsList.length > 0) {
+        const itemsToInsert = invoiceItemsList.map((item) => {
+          // Strip ID to let Supabase generate fresh UUIDs
+          const { id: _oldId, ...rest } = item;
+          return {
+            ...rest,
+            invoice_id: invoiceId,
+            type: item.type === "PARTS" ? "PART" : item.type, // Map PARTS to PART for DB
+          };
+        });
+
+        const { error: insertError } = await supabase
+          .from("invoice_items")
+          .insert(itemsToInsert as any);
+
+        if (insertError) throw insertError;
+      }
+
+      // 4. Update Invoice Total
+      const totalAmount = calculateTotal();
+      const { error: updateTotalError } = await supabase
+        .from("invoice")
+        .update({ total_amount: totalAmount })
+        .eq("id", invoiceId);
+
+      if (updateTotalError) throw updateTotalError;
 
       alert("Changes saved successfully!");
       refreshJob(); // Reload data to ensure sync
     } catch (err: any) {
       console.error("Error saving job:", err);
       alert(`Error saving: ${err.message}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -378,10 +450,22 @@ export default function JobDetailPage() {
               <Button
                 size="sm"
                 onClick={handleSave}
-                className="bg-primary text-primary-foreground gap-2"
+                disabled={isSaving}
+                className="bg-primary text-primary-foreground gap-2 min-w-[120px]"
               >
-                <Save className="h-4 w-4" />
-                Save Changes
+                {isSaving
+                  ? (
+                    <>
+                      <Clock className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  )
+                  : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Save Changes
+                    </>
+                  )}
               </Button>
             </div>
           </div>

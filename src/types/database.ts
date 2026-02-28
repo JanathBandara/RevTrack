@@ -180,7 +180,7 @@ export interface Database {
                     },
                 ];
             };
-            invoice_item: {
+            invoice_items: {
                 Row: {
                     id: string;
                     invoice_id: string;
