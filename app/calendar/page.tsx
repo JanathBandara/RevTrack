@@ -1,20 +1,21 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Link from "next/link"
+import { useState } from "react";
+import Link from "next/link";
 import {
   Calendar as CalendarIcon,
+  Car,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Car,
-} from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { getJobsWithDetails, type JobStatus } from "@/lib/data"
-import { cn } from "@/lib/utils"
+} from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { type JobStatus } from "@/lib/data";
+import { useAllJobs } from "@/hooks/useAllJobs";
+import { cn } from "@/lib/utils";
 
 const statusConfig: Record<JobStatus, { label: string; className: string }> = {
   PENDING: {
@@ -37,75 +38,103 @@ const statusConfig: Record<JobStatus, { label: string; className: string }> = {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
   },
-}
+};
 
 function getMonthData(year: number, month: number) {
-  const firstDay = new Date(year, month, 1)
-  const lastDay = new Date(year, month + 1, 0)
-  const daysInMonth = lastDay.getDate()
-  const startingDay = firstDay.getDay()
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const daysInMonth = lastDay.getDate();
+  const startingDay = firstDay.getDay();
 
-  const days: (Date | null)[] = []
+  const days: (Date | null)[] = [];
 
   // Add empty cells for days before the first of the month
   for (let i = 0; i < startingDay; i++) {
-    days.push(null)
+    days.push(null);
   }
 
   // Add all days of the month
   for (let i = 1; i <= daysInMonth; i++) {
-    days.push(new Date(year, month, i))
+    days.push(new Date(year, month, i));
   }
 
-  return days
+  return days;
 }
 
 function formatMonthYear(date: Date): string {
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 export default function CalendarPage() {
-  const jobs = getJobsWithDetails()
-  const today = new Date()
-  const [currentMonth, setCurrentMonth] = useState(today.getMonth())
-  const [currentYear, setCurrentYear] = useState(today.getFullYear())
+  const { jobs, loading, error } = useAllJobs();
+  const today = new Date();
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [currentYear, setCurrentYear] = useState(today.getFullYear());
 
-  const days = getMonthData(currentYear, currentMonth)
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  const days = getMonthData(currentYear, currentMonth);
+  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  if (loading) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-[calc(100vh-200px)] items-center justify-center">
+          <div className="flex flex-col items-center gap-2">
+            <Clock className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground animate-pulse">
+              Loading Calendar...
+            </p>
+          </div>
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-[calc(100vh-200px)] items-center justify-center text-destructive">
+          Error loading calendar: {error}
+        </div>
+      </WorkshopLayout>
+    );
+  }
 
   // Group jobs by date
   const jobsByDate = jobs.reduce(
     (acc, job) => {
-      const dateKey = job.scheduled_date.toISOString().split("T")[0]
-      if (!acc[dateKey]) acc[dateKey] = []
-      acc[dateKey].push(job)
-      return acc
+      if (!job.scheduled_date) return acc;
+      const date = new Date(job.scheduled_date);
+      if (isNaN(date.getTime())) return acc;
+      const dateKey = date.toISOString().split("T")[0];
+      if (!acc[dateKey]) acc[dateKey] = [];
+      acc[dateKey].push(job);
+      return acc;
     },
-    {} as Record<string, typeof jobs>
-  )
+    {} as Record<string, typeof jobs>,
+  );
 
   const goToPreviousMonth = () => {
     if (currentMonth === 0) {
-      setCurrentMonth(11)
-      setCurrentYear(currentYear - 1)
+      setCurrentMonth(11);
+      setCurrentYear(currentYear - 1);
     } else {
-      setCurrentMonth(currentMonth - 1)
+      setCurrentMonth(currentMonth - 1);
     }
-  }
+  };
 
   const goToNextMonth = () => {
     if (currentMonth === 11) {
-      setCurrentMonth(0)
-      setCurrentYear(currentYear + 1)
+      setCurrentMonth(0);
+      setCurrentYear(currentYear + 1);
     } else {
-      setCurrentMonth(currentMonth + 1)
+      setCurrentMonth(currentMonth + 1);
     }
-  }
+  };
 
   const goToToday = () => {
-    setCurrentMonth(today.getMonth())
-    setCurrentYear(today.getFullYear())
-  }
+    setCurrentMonth(today.getMonth());
+    setCurrentYear(today.getFullYear());
+  };
 
   return (
     <WorkshopLayout>
@@ -163,13 +192,13 @@ export default function CalendarPage() {
                       key={`empty-${index}`}
                       className="min-h-[100px] md:min-h-[120px] p-1 md:p-2 border-b border-r border-border bg-muted/10"
                     />
-                  )
+                  );
                 }
 
-                const dateKey = day.toISOString().split("T")[0]
-                const dayJobs = jobsByDate[dateKey] || []
-                const isToday = day.toDateString() === today.toDateString()
-                const isCurrentMonth = day.getMonth() === currentMonth
+                const dateKey = day.toISOString().split("T")[0];
+                const dayJobs = jobsByDate[dateKey] || [];
+                const isToday = day.toDateString() === today.toDateString();
+                const isCurrentMonth = day.getMonth() === currentMonth;
 
                 return (
                   <div
@@ -177,13 +206,13 @@ export default function CalendarPage() {
                     className={cn(
                       "min-h-[100px] md:min-h-[120px] p-1 md:p-2 border-b border-r border-border flex flex-col",
                       !isCurrentMonth && "bg-muted/10 opacity-50",
-                      isToday && "bg-primary/5"
+                      isToday && "bg-primary/5",
                     )}
                   >
                     <div
                       className={cn(
                         "text-xs md:text-sm font-medium mb-1 w-6 h-6 md:w-7 md:h-7 flex items-center justify-center rounded-full",
-                        isToday && "bg-primary text-primary-foreground"
+                        isToday && "bg-primary text-primary-foreground",
                       )}
                     >
                       {day.getDate()}
@@ -192,13 +221,13 @@ export default function CalendarPage() {
                     {/* Job cards */}
                     <div className="flex-1 space-y-1 overflow-y-auto">
                       {dayJobs.slice(0, 3).map((job) => {
-                        const jobStatus = statusConfig[job.status]
+                        const jobStatus = statusConfig[job.status];
                         return (
                           <Link key={job.id} href={`/jobs/${job.id}`}>
                             <div
                               className={cn(
                                 "text-[10px] md:text-xs p-1 md:p-1.5 rounded truncate cursor-pointer transition-all hover:scale-[1.02]",
-                                jobStatus.className.replace("/20", "/30")
+                                jobStatus.className.replace("/20", "/30"),
                               )}
                               title={`${job.vehicle?.make} ${job.vehicle?.model} - ${job.complaint}`}
                             >
@@ -210,7 +239,7 @@ export default function CalendarPage() {
                               </div>
                             </div>
                           </Link>
-                        )
+                        );
                       })}
                       {dayJobs.length > 3 && (
                         <div className="text-[10px] md:text-xs text-muted-foreground text-center">
@@ -219,7 +248,7 @@ export default function CalendarPage() {
                       )}
                     </div>
                   </div>
-                )
+                );
               })}
             </div>
           </CardContent>
@@ -232,24 +261,27 @@ export default function CalendarPage() {
               <CalendarIcon className="h-4 w-4 text-primary" />
               Today's Schedule
               <Badge variant="secondary" className="ml-2 text-xs">
-                {jobsByDate[today.toISOString().split("T")[0]]?.length || 0} jobs
+                {jobsByDate[today.toISOString().split("T")[0]]?.length || 0}
+                {" "}
+                jobs
               </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
             {(() => {
-              const todayJobs = jobsByDate[today.toISOString().split("T")[0]] || []
+              const todayJobs = jobsByDate[today.toISOString().split("T")[0]] ||
+                [];
               if (todayJobs.length === 0) {
                 return (
                   <p className="text-sm text-muted-foreground/50 italic">
                     No jobs scheduled for today.
                   </p>
-                )
+                );
               }
               return (
                 <div className="space-y-2">
                   {todayJobs.map((job) => {
-                    const jobStatus = statusConfig[job.status]
+                    const jobStatus = statusConfig[job.status];
                     return (
                       <Link key={job.id} href={`/jobs/${job.id}`}>
                         <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-border hover:bg-secondary/70 transition-colors cursor-pointer">
@@ -259,12 +291,17 @@ export default function CalendarPage() {
                             </div>
                             <div>
                               <p className="font-medium text-sm text-card-foreground">
-                                {job.vehicle?.year} {job.vehicle?.make} {job.vehicle?.model}
+                                {job.vehicle?.year} {job.vehicle?.make}{" "}
+                                {job.vehicle?.model}
                               </p>
                               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                 <Car className="h-3 w-3" />
-                                <span className="font-mono">{job.vehicle?.reg_number}</span>
-                                <span className="text-muted-foreground/50">|</span>
+                                <span className="font-mono">
+                                  {job.vehicle?.reg_number}
+                                </span>
+                                <span className="text-muted-foreground/50">
+                                  |
+                                </span>
                                 <span>{job.customer?.name}</span>
                               </div>
                             </div>
@@ -277,14 +314,14 @@ export default function CalendarPage() {
                           </Badge>
                         </div>
                       </Link>
-                    )
+                    );
                   })}
                 </div>
-              )
+              );
             })()}
           </CardContent>
         </Card>
       </div>
     </WorkshopLayout>
-  )
+  );
 }

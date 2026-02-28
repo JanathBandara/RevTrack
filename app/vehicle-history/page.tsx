@@ -7,13 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, Car, MapPin, Search } from "lucide-react";
-import {
-  getCustomerById,
-  getInvoiceByJobId,
-  getJobsByVehicleId,
-  vehicles,
-} from "@/lib/data";
+import { AlertCircle, Car, Clock, MapPin, Search } from "lucide-react";
+import { useVehicles } from "@/src/hooks/useVehicles";
+import { useVehicleJobs } from "@/src/hooks/useVehicleJobs";
 import { formatCurrency } from "@/lib/formatters";
 
 export default function VehicleHistoryPage() {
@@ -22,26 +18,30 @@ export default function VehicleHistoryPage() {
     null,
   );
 
+  const { vehicles, loading: loadingVehicles } = useVehicles();
+  const { jobs: jobHistory, loading: loadingJobs } = useVehicleJobs(
+    selectedVehicleId,
+  );
+
   const searchResults = useMemo(() => {
-    if (!searchReg.trim()) return [];
+    // Also ensuring 'vehicles' actually exists before trying to filter it
+    if (!searchReg.trim() || !vehicles) return [];
+
     const lowerSearch = searchReg.toLowerCase();
+
     return vehicles.filter(
       (v) =>
-        v.reg_number.toLowerCase().includes(lowerSearch) ||
-        v.make.toLowerCase().includes(lowerSearch) ||
-        v.model.toLowerCase().includes(lowerSearch),
+        // Using fallback empty strings so it never tries to lowercase 'null'
+        (v.reg_number || "").toLowerCase().includes(lowerSearch) ||
+        (v.make || "").toLowerCase().includes(lowerSearch) ||
+        (v.model || "").toLowerCase().includes(lowerSearch),
     );
-  }, [searchReg]);
+  }, [searchReg, vehicles]);
 
   const selectedVehicle = selectedVehicleId
-    ? vehicles.find((v) => v.id === selectedVehicleId)
+    ? vehicles.find((v: any) => v.id === selectedVehicleId) as any
     : null;
-  const selectedCustomer = selectedVehicle
-    ? getCustomerById(selectedVehicle.customer_id)
-    : null;
-  const jobHistory = selectedVehicle
-    ? getJobsByVehicleId(selectedVehicle.id)
-    : [];
+  const selectedCustomer = selectedVehicle?.customer || null;
 
   const handleSelectVehicle = (vehicleId: string) => {
     setSelectedVehicleId(vehicleId);
@@ -84,15 +84,20 @@ export default function VehicleHistoryPage() {
                 </div>
 
                 {/* Search Results */}
-                {searchResults.length > 0
+                {loadingVehicles
+                  ? (
+                    <div className="py-4 text-center text-sm text-muted-foreground italic">
+                      Loading vehicles...
+                    </div>
+                  )
+                  : searchResults.length > 0
                   ? (
                     <div className="space-y-2">
                       <Label className="text-xs text-muted-foreground">
                         Found {searchResults.length} vehicle(s)
                       </Label>
                       <div className="space-y-2 max-h-64 overflow-y-auto">
-                        {searchResults.map((vehicle) => {
-                          const customer = getCustomerById(vehicle.customer_id);
+                        {searchResults.map((vehicle: any) => {
                           const isSelected = selectedVehicleId === vehicle.id;
                           return (
                             <Button
@@ -103,15 +108,15 @@ export default function VehicleHistoryPage() {
                             >
                               <div className="flex-1">
                                 <div className="font-semibold text-sm">
-                                  {vehicle.reg_number}
+                                  {vehicle.plate_number}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
                                   {vehicle.make} {vehicle.model}{" "}
                                   ({vehicle.year})
                                 </div>
-                                {customer && (
+                                {vehicle.customer && (
                                   <div className="text-xs text-muted-foreground mt-0.5">
-                                    {customer.name}
+                                    {vehicle.customer.name}
                                   </div>
                                 )}
                               </div>
@@ -143,7 +148,7 @@ export default function VehicleHistoryPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Car className="h-5 w-5 text-primary" />
-                        {selectedVehicle.reg_number}
+                        {selectedVehicle.plate_number}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -177,9 +182,8 @@ export default function VehicleHistoryPage() {
                             Current Mileage
                           </p>
                           <p className="font-semibold mt-1">
-                            {selectedVehicle.current_mileage.toLocaleString()}
-                            {" "}
-                            km
+                            {selectedVehicle.current_mileage
+                              ?.toLocaleString() || "0"} km
                           </p>
                         </div>
                         <div>
@@ -228,11 +232,18 @@ export default function VehicleHistoryPage() {
                   {/* Repair History */}
                   <div>
                     <h2 className="text-xl font-bold mb-4">Repair History</h2>
-                    {jobHistory.length > 0
+                    {loadingJobs
+                      ? (
+                        <div className="p-8 text-center text-muted-foreground">
+                          <Clock className="h-6 w-6 animate-spin mx-auto mb-2 opacity-50" />
+                          <p>Loading repair history...</p>
+                        </div>
+                      )
+                      : jobHistory.length > 0
                       ? (
                         <div className="space-y-3">
-                          {jobHistory.map((job) => {
-                            const invoice = getInvoiceByJobId(job.id);
+                          {jobHistory.map((job: any) => {
+                            const invoice = job.invoice?.[0] || job.invoice; // Handle both array and object
                             const statusColors: Record<string, string> = {
                               PENDING: "bg-chart-3",
                               IN_PROGRESS: "bg-chart-2",
@@ -251,8 +262,8 @@ export default function VehicleHistoryPage() {
                                       <div className="flex-1">
                                         <div className="flex items-center gap-3 mb-2">
                                           <h3 className="font-semibold text-foreground">
-                                            {job.complaint.substring(0, 60)}
-                                            {job.complaint.length > 60
+                                            {job.description?.substring(0, 60)}
+                                            {job.description?.length > 60
                                               ? "..."
                                               : ""}
                                           </h3>
@@ -265,7 +276,7 @@ export default function VehicleHistoryPage() {
                                           </Badge>
                                         </div>
                                         <p className="text-sm text-muted-foreground">
-                                          {job.complaint}
+                                          {job.description}
                                         </p>
                                       </div>
                                     </div>
@@ -276,9 +287,11 @@ export default function VehicleHistoryPage() {
                                           Date
                                         </p>
                                         <p className="font-semibold mt-1">
-                                          {new Date(
-                                            job.scheduled_date,
-                                          ).toLocaleDateString()}
+                                          {job.scheduled_date
+                                            ? new Date(
+                                              job.scheduled_date,
+                                            ).toLocaleDateString()
+                                            : "Scheduled"}
                                         </p>
                                       </div>
                                       <div>
@@ -286,7 +299,8 @@ export default function VehicleHistoryPage() {
                                           Mileage In
                                         </p>
                                         <p className="font-semibold mt-1">
-                                          {job.mileage_in.toLocaleString()} km
+                                          {job.mileage_in?.toLocaleString() ||
+                                            "0"} km
                                         </p>
                                       </div>
                                       <div>
@@ -294,7 +308,7 @@ export default function VehicleHistoryPage() {
                                           Amount
                                         </p>
                                         <p className="font-semibold mt-1">
-                                          {invoice
+                                          {invoice?.total_amount
                                             ? formatCurrency(
                                               invoice.total_amount,
                                             )
