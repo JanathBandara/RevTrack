@@ -107,16 +107,17 @@ export default function VehicleHistoryPage() {
                               className="w-full justify-start h-auto py-2 px-3 text-left"
                             >
                               <div className="flex-1">
-                                <div className="font-semibold text-sm">
-                                  {vehicle.plate_number}
+                                {/* Changed plate_number to reg_number below! */}
+                                <div className="font-semibold text-sm text-foreground">
+                                  {vehicle.reg_number}
                                 </div>
-                                <div className="text-xs text-muted-foreground">
+                                <div className="text-xs text-muted-foreground mt-1">
                                   {vehicle.make} {vehicle.model}{" "}
                                   ({vehicle.year})
                                 </div>
                                 {vehicle.customer && (
                                   <div className="text-xs text-muted-foreground mt-0.5">
-                                    {vehicle.customer.name}
+                                    Owner: {vehicle.customer.name}
                                   </div>
                                 )}
                               </div>
@@ -148,7 +149,7 @@ export default function VehicleHistoryPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Car className="h-5 w-5 text-primary" />
-                        {selectedVehicle.plate_number}
+                        {selectedVehicle.reg_number}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
