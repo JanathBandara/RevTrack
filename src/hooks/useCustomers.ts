@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 export interface CustomerWithDetails {
   id: string;
@@ -26,7 +26,7 @@ export function useCustomers() {
   useEffect(() => {
     async function fetchCustomers() {
       const { data, error } = await supabase
-        .from('customer')
+        .from("customer")
         .select(`
           *,
           vehicle (
@@ -38,10 +38,10 @@ export function useCustomers() {
             job ( status ) 
           )
         `)
-        .order('created_at', { ascending: false });
+        .order("created_at", { ascending: false });
 
       if (error) {
-        console.error('Error fetching customers:', error);
+        console.error("Error fetching customers:", error);
       } else {
         setCustomers(data as any);
       }

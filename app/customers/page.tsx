@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Car, Mail, Phone, Search, User } from "lucide-react";
+import {
+  Car,
+  ChevronLeft,
+  ChevronRight,
+  Mail,
+  Phone,
+  Search,
+  User,
+} from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { AddCustomerModal } from "@/components/add-customer-modal";
 import { CustomerDetailsModal } from "@/components/customer-details-modal";
@@ -11,11 +19,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCustomers } from "@/hooks/useCustomers";
+import { cn } from "@/lib/utils";
 
 export default function CustomersPage() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedCustomer, setSelectedCustomer] = React.useState<any>(null);
   const [detailsOpen, setDetailsOpen] = React.useState(false);
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const ITEMS_PER_PAGE = 6;
 
   // 1. Use the Real Data Hook
   const { customers, loading } = useCustomers();
@@ -23,12 +34,24 @@ export default function CustomersPage() {
   // 2. Filter Logic (Client-side is fine for < 1000 customers)
   const filteredCustomers = searchQuery
     ? customers.filter(
-      (c) =>
+      (c: any) =>
         c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.phone.includes(searchQuery) ||
         (c.email && c.email.toLowerCase().includes(searchQuery.toLowerCase())),
     )
     : customers;
+
+  // 3. Pagination Logic
+  const totalPages = Math.ceil(filteredCustomers.length / ITEMS_PER_PAGE);
+  const displayedCustomers = filteredCustomers.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE,
+  );
+
+  // Reset to first page when search query changes
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
 
   const handleViewDetails = (customer: any) => {
     setSelectedCustomer(customer);
@@ -74,15 +97,25 @@ export default function CustomersPage() {
         </div>
 
         {/* Results Count */}
-        <p className="text-sm text-muted-foreground">
-          Showing {filteredCustomers.length} of {customers.length} customers
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {displayedCustomers.length} of {filteredCustomers.length}
+            {" "}
+            customers
+            {searchQuery && ` (filtered from ${customers.length})`}
+          </p>
+          {totalPages > 1 && (
+            <p className="text-sm text-muted-foreground font-medium">
+              Page {currentPage} of {totalPages}
+            </p>
+          )}
+        </div>
 
         {/* Customers Grid */}
-        {filteredCustomers.length > 0
+        {displayedCustomers.length > 0
           ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredCustomers.map((customer) => {
+              {displayedCustomers.map((customer) => {
                 const customerVehicles = customer.vehicle || [];
 
                 // OLD BROKEN LOGIC:
@@ -201,6 +234,55 @@ export default function CustomersPage() {
               </p>
             </div>
           )}
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center gap-4 pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className="gap-1 border-border bg-card hover:bg-muted"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Button>
+
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((
+                page,
+              ) => (
+                <Button
+                  key={page}
+                  variant={currentPage === page ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setCurrentPage(page)}
+                  className={cn(
+                    "h-8 w-8 p-0",
+                    currentPage === page
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {page}
+                </Button>
+              ))}
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              className="gap-1 border-border bg-card hover:bg-muted"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Re-enable this when you have the component ready */}

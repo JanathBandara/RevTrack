@@ -41,7 +41,7 @@ export interface Database {
                     id: string;
                     created_at: string;
                     customer_id: string;
-                    plate_number: string;
+                    reg_number: string;
                     make: string;
                     model: string;
                     year: number | null;
@@ -53,7 +53,7 @@ export interface Database {
                     id?: string;
                     created_at?: string;
                     customer_id: string;
-                    plate_number: string;
+                    reg_number: string;
                     make: string;
                     model: string;
                     year?: number | null;
@@ -65,7 +65,7 @@ export interface Database {
                     id?: string;
                     created_at?: string;
                     customer_id?: string;
-                    plate_number?: string;
+                    reg_number?: string;
                     make?: string;
                     model?: string;
                     year?: number | null;
@@ -95,7 +95,7 @@ export interface Database {
                         | "WAITING_PARTS"
                         | "COMPLETED"
                         | "DELIVERED";
-                    description: string;
+                    complaint: string;
                     mileage_in: number | null;
                     scheduled_date: string | null;
                     completed_date: string | null;
@@ -112,7 +112,7 @@ export interface Database {
                         | "WAITING_PARTS"
                         | "COMPLETED"
                         | "DELIVERED";
-                    description: string;
+                    complaint: string;
                     mileage_in?: number | null;
                     scheduled_date?: string | null;
                     completed_date?: string | null;
@@ -129,7 +129,7 @@ export interface Database {
                         | "WAITING_PARTS"
                         | "COMPLETED"
                         | "DELIVERED";
-                    description?: string;
+                    complaint?: string;
                     mileage_in?: number | null;
                     scheduled_date?: string | null;
                     completed_date?: string | null;

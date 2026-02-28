@@ -263,8 +263,8 @@ export default function VehicleHistoryPage() {
                                       <div className="flex-1">
                                         <div className="flex items-center gap-3 mb-2">
                                           <h3 className="font-semibold text-foreground">
-                                            {job.description?.substring(0, 60)}
-                                            {job.description?.length > 60
+                                            {job.complaint?.substring(0, 60)}
+                                            {job.complaint?.length > 60
                                               ? "..."
                                               : ""}
                                           </h3>
@@ -277,7 +277,7 @@ export default function VehicleHistoryPage() {
                                           </Badge>
                                         </div>
                                         <p className="text-sm text-muted-foreground">
-                                          {job.description}
+                                          {job.complaint}
                                         </p>
                                       </div>
                                     </div>

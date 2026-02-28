@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Job } from "@/lib/data";
 
-export interface JobWithInvoice extends Omit<Job, "complaint"> {
-    description: string;
+export interface JobWithInvoice extends Job {
     invoice: {
         total_amount: number;
         status: string;
