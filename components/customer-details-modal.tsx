@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Edit2, Plus, Trash2, X } from "lucide-react";
+import { Check, Edit2, Loader2, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { Customer, Vehicle } from "@/lib/data";
 import { customers, vehicles } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
 
 interface CustomerDetailsModalProps {
   customer: Customer | null;
@@ -41,6 +42,8 @@ export function CustomerDetailsModal({
   const [editMode, setEditMode] = React.useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = React.useState(false);
   const [showAddVehicle, setShowAddVehicle] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   // Edit state
   const [editName, setEditName] = React.useState(customer?.name || "");
@@ -66,43 +69,65 @@ export function CustomerDetailsModal({
     }
   }, [customer]);
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!customer) return;
     if (!editName || !editPhone || !editEmail) {
       alert("Please fill in all required fields");
       return;
     }
 
-    customer.name = editName;
-    customer.phone = editPhone;
-    customer.email = editEmail;
-    customer.address = editAddress;
-    setEditMode(false);
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const { error } = await supabase
+        .from("customer")
+        .update({
+          name: editName,
+          phone: editPhone,
+          email: editEmail || null,
+          address: editAddress || null,
+        })
+        .eq("id", customer.id);
+
+      if (error) throw error;
+
+      setEditMode(false);
+      window.location.reload();
+    } catch (err: any) {
+      console.error("Error updating customer:", err);
+      setError(err.message || "Failed to update customer");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleDeleteCustomer = () => {
+  const handleDeleteCustomer = async () => {
     if (!customer) return;
 
-    // Remove customer from array
-    const customerIndex = customers.findIndex((c) => c.id === customer.id);
-    if (customerIndex > -1) {
-      customers.splice(customerIndex, 1);
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const { error } = await supabase
+        .from("customer")
+        .delete()
+        .eq("id", customer.id);
+
+      if (error) throw error;
+
+      setShowDeleteAlert(false);
+      onOpenChange(false);
+      window.location.reload();
+    } catch (err: any) {
+      console.error("Error deleting customer:", err);
+      setError(err.message || "Failed to delete customer");
+    } finally {
+      setIsSaving(false);
     }
-
-    // Remove customer's vehicles
-    const vehicleIndices = vehicles
-      .map((v, i) => (v.customer_id === customer.id ? i : -1))
-      .filter((i) => i !== -1);
-
-    for (let i = vehicleIndices.length - 1; i >= 0; i--) {
-      vehicles.splice(vehicleIndices[i], 1);
-    }
-
-    setShowDeleteAlert(false);
-    onOpenChange(false);
   };
 
-  const handleAddVehicle = () => {
+  const handleAddVehicle = async () => {
     if (!customer) return;
     if (
       !newVehicleRegNumber || !newVehicleMake || !newVehicleModel ||
@@ -112,27 +137,35 @@ export function CustomerDetailsModal({
       return;
     }
 
-    const id = `veh-${Date.now()}`;
-    const newVehicle: Vehicle = {
-      id,
-      customer_id: customer.id,
-      reg_number: newVehicleRegNumber.toUpperCase(),
-      make: newVehicleMake,
-      model: newVehicleModel,
-      year: parseInt(newVehicleYear),
-      current_mileage: newVehicleMileage ? parseInt(newVehicleMileage) : 0,
-      last_service_date: null,
-    };
+    setIsSaving(true);
+    setError(null);
 
-    vehicles.push(newVehicle);
+    try {
+      const { error } = await supabase.from("vehicle").insert({
+        customer_id: customer.id,
+        reg_number: newVehicleRegNumber.toUpperCase(),
+        make: newVehicleMake,
+        model: newVehicleModel,
+        year: parseInt(newVehicleYear),
+        current_mileage: newVehicleMileage ? parseInt(newVehicleMileage) : 0,
+      });
 
-    // Reset form
-    setNewVehicleRegNumber("");
-    setNewVehicleMake("");
-    setNewVehicleModel("");
-    setNewVehicleYear("");
-    setNewVehicleMileage("");
-    setShowAddVehicle(false);
+      if (error) throw error;
+
+      // Reset form
+      setNewVehicleRegNumber("");
+      setNewVehicleMake("");
+      setNewVehicleModel("");
+      setNewVehicleYear("");
+      setNewVehicleMileage("");
+      setShowAddVehicle(false);
+      window.location.reload();
+    } catch (err: any) {
+      console.error("Error adding vehicle:", err);
+      setError(err.message || "Failed to add vehicle");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!customer) return null;
@@ -169,10 +202,17 @@ export function CustomerDetailsModal({
                       <Button
                         size="sm"
                         onClick={handleSaveEdit}
-                        className="bg-primary text-primary-foreground"
+                        disabled={isSaving}
+                        className="bg-primary text-primary-foreground min-w-[80px]"
                       >
-                        <Check className="h-4 w-4 mr-1" />
-                        Save
+                        {isSaving
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : (
+                            <>
+                              <Check className="h-4 w-4 mr-1" />
+                              Save
+                            </>
+                          )}
                       </Button>
                     </>
                   )
@@ -278,6 +318,12 @@ export function CustomerDetailsModal({
                 </div>
               </div>
             </div>
+
+            {error && (
+              <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-sm">
+                {error}
+              </div>
+            )}
 
             {/* Vehicles Section */}
             <div className="space-y-4 border-t border-border pt-4">
@@ -398,9 +444,12 @@ export function CustomerDetailsModal({
                       <Button
                         size="sm"
                         onClick={handleAddVehicle}
-                        className="bg-primary text-primary-foreground"
+                        disabled={isSaving}
+                        className="bg-primary text-primary-foreground min-w-[80px]"
                       >
-                        Add Vehicle
+                        {isSaving
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : "Add Vehicle"}
                       </Button>
                     </div>
                   </div>
@@ -492,9 +541,12 @@ export function CustomerDetailsModal({
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteCustomer}
-              className="bg-destructive text-destructive-foreground"
+              disabled={isSaving}
+              className="bg-destructive text-destructive-foreground min-w-[80px]"
             >
-              Delete
+              {isSaving
+                ? <Loader2 className="h-4 w-4 animate-spin" />
+                : "Delete"}
             </AlertDialogAction>
           </div>
         </AlertDialogContent>
