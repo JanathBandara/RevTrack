@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { customers, vehicles } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import { Loader2 } from "lucide-react";
 
 interface AddCustomerModalProps {
   onCustomerAdded?: () => void;
@@ -38,62 +40,88 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
   const [vehicleMileage, setVehicleMileage] = React.useState("");
 
   const [newCustomerId, setNewCustomerId] = React.useState("");
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
-  const handleCreateCustomer = () => {
+  const handleCreateCustomer = async () => {
     if (!customerName || !customerPhone || !customerEmail) {
       alert("Please fill in all required customer fields");
       return;
     }
 
-    // Generate new customer ID
-    const id = `cust-${Date.now()}`;
-    const newCustomer = {
-      id,
-      name: customerName,
-      phone: customerPhone,
-      email: customerEmail,
-      address: customerAddress,
-    };
+    setIsSaving(true);
+    setError(null);
 
-    customers.push(newCustomer);
-    setNewCustomerId(id);
-    setStep("vehicle");
+    try {
+      const { data, error } = await supabase
+        .from("customer")
+        .insert({
+          name: customerName,
+          phone: customerPhone,
+          email: customerEmail || null,
+          address: customerAddress || null,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        setNewCustomerId(data.id);
+        setStep("vehicle");
+      }
+    } catch (err: any) {
+      console.error("Error creating customer:", err);
+      setError(err.message || "Failed to create customer");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleCreateVehicle = () => {
+  const handleCreateVehicle = async () => {
     if (!vehicleRegNumber || !vehicleMake || !vehicleModel || !vehicleYear) {
       alert("Please fill in all required vehicle fields");
       return;
     }
 
-    // Generate new vehicle ID
-    const id = `veh-${Date.now()}`;
-    const newVehicle = {
-      id,
-      customer_id: newCustomerId,
-      reg_number: vehicleRegNumber.toUpperCase(),
-      make: vehicleMake,
-      model: vehicleModel,
-      year: parseInt(vehicleYear),
-      current_mileage: vehicleMileage ? parseInt(vehicleMileage) : 0,
-      last_service_date: null,
-    };
+    setIsSaving(true);
+    setError(null);
 
-    vehicles.push(newVehicle);
+    try {
+      const { error } = await supabase.from("vehicle").insert({
+        customer_id: newCustomerId,
+        reg_number: vehicleRegNumber.toUpperCase(),
+        make: vehicleMake,
+        model: vehicleModel,
+        year: parseInt(vehicleYear),
+        current_mileage: vehicleMileage ? parseInt(vehicleMileage) : 0,
+      });
 
-    // Reset form and close
-    setCustomerName("");
-    setCustomerPhone("");
-    setCustomerEmail("");
-    setCustomerAddress("");
-    setVehicleRegNumber("");
-    setVehicleMake("");
-    setVehicleModel("");
-    setVehicleYear("");
-    setVehicleMileage("");
-    setNewCustomerId("");
-    setStep("customer");
-    setOpen(false);
+      if (error) throw error;
+
+      // Reset form and close
+      setCustomerName("");
+      setCustomerPhone("");
+      setCustomerEmail("");
+      setCustomerAddress("");
+      setVehicleRegNumber("");
+      setVehicleMake("");
+      setVehicleModel("");
+      setVehicleYear("");
+      setVehicleMileage("");
+      setNewCustomerId("");
+      setStep("customer");
+      setOpen(false);
+
+      if (onCustomerAdded) {
+        onCustomerAdded();
+      }
+    } catch (err: any) {
+      console.error("Error creating vehicle:", err);
+      setError(err.message || "Failed to create vehicle");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleClose = () => {
@@ -259,6 +287,12 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                 </div>
               </>
             )}
+
+          {error && (
+            <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-destructive text-sm">
+              {error}
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 justify-end pt-4">
@@ -273,9 +307,14 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
             onClick={step === "customer"
               ? handleCreateCustomer
               : handleCreateVehicle}
-            className="bg-primary text-primary-foreground"
+            disabled={isSaving}
+            className="bg-primary text-primary-foreground min-w-[80px]"
           >
-            {step === "customer" ? "Next" : "Create Customer & Vehicle"}
+            {isSaving
+              ? <Loader2 className="h-4 w-4 animate-spin" />
+              : step === "customer"
+              ? "Next"
+              : "Create Customer & Vehicle"}
           </Button>
         </div>
       </DialogContent>
