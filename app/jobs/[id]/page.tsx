@@ -24,6 +24,17 @@ import { WorkshopLayout } from "@/components/workshop-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +60,7 @@ import { useJobDetail } from "@/hooks/useJobDetail";
 import {
   type InvoiceItem,
   type InvoiceItemType,
+  type InvoiceStatus,
   type JobStatus,
 } from "@/lib/data";
 
@@ -106,7 +118,12 @@ export default function JobDetailPage() {
   const [mechanicNotes, setMechanicNotes] = useState("");
   const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
   const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
+  const [invoiceStatus, setInvoiceStatus] = useState<InvoiceStatus>("UNPAID");
   const [isSaving, setIsSaving] = useState(false);
+  const [showDeliveryConfirm, setShowDeliveryConfirm] = useState(false);
+  const [pendingJobStatus, setPendingJobStatus] = useState<JobStatus | null>(
+    null,
+  );
 
   // Load initial data
   useEffect(() => {
@@ -118,8 +135,10 @@ export default function JobDetailPage() {
       // Supabase returns 'invoice' as an array, so we grab the first one [0]
       if (job.invoice && job.invoice.length > 0) {
         setInvoiceItemsList(job.invoice[0].invoice_items || []);
+        setInvoiceStatus(job.invoice[0].status);
       } else {
         setInvoiceItemsList([]);
+        setInvoiceStatus("UNPAID");
       }
     }
   }, [job]);
@@ -158,7 +177,7 @@ export default function JobDetailPage() {
           .from("invoice")
           .insert({
             job_id: id,
-            status: "UNPAID",
+            status: invoiceStatus,
             total_amount: 0,
           })
           .select()
@@ -185,7 +204,7 @@ export default function JobDetailPage() {
           return {
             ...rest,
             invoice_id: invoiceId,
-            type: item.type === "PARTS" ? "PART" : item.type, // Map PARTS to PART for DB
+            type: item.type, // types now match
           };
         });
 
@@ -200,16 +219,19 @@ export default function JobDetailPage() {
       const totalAmount = calculateTotal();
       const { error: updateTotalError } = await supabase
         .from("invoice")
-        .update({ total_amount: totalAmount })
+        .update({
+          total_amount: totalAmount,
+          status: invoiceStatus,
+        })
         .eq("id", invoiceId);
 
       if (updateTotalError) throw updateTotalError;
 
-      alert("Changes saved successfully!");
+      toast.success("Changes saved successfully!");
       refreshJob(); // Reload data to ensure sync
     } catch (err: any) {
       console.error("Error saving job:", err);
-      alert(`Error saving: ${err.message}`);
+      toast.error(`Error saving: ${err.message}`);
     } finally {
       setIsSaving(false);
     }
@@ -246,7 +268,7 @@ export default function JobDetailPage() {
     );
 
   const partsTotal = invoiceItemsList
-    .filter((item) => item.type === "PARTS")
+    .filter((item) => item.type === "PART")
     .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const laborTotal = invoiceItemsList
@@ -425,7 +447,15 @@ export default function JobDetailPage() {
             <div className="flex flex-wrap gap-2">
               <Select
                 value={currentStatus}
-                onValueChange={(val) => setCurrentStatus(val as JobStatus)}
+                onValueChange={(val) => {
+                  const newStatus = val as JobStatus;
+                  if (newStatus === "DELIVERED" && invoiceStatus !== "PAID") {
+                    setPendingJobStatus(newStatus);
+                    setShowDeliveryConfirm(true);
+                  } else {
+                    setCurrentStatus(newStatus);
+                  }
+                }}
               >
                 <SelectTrigger className="w-[160px] bg-input border-border">
                   <SelectValue />
@@ -438,6 +468,39 @@ export default function JobDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              {/* Invoice Status Selection */}
+              <Select
+                value={invoiceStatus}
+                onValueChange={(val) => {
+                  const newStatus = val as InvoiceStatus;
+                  const incompleteStatuses: JobStatus[] = [
+                    "PENDING",
+                    "IN_PROGRESS",
+                    "WAITING_PARTS",
+                  ];
+                  if (
+                    newStatus === "PAID" &&
+                    incompleteStatuses.includes(currentStatus)
+                  ) {
+                    toast.error(
+                      "Cannot set invoice to Paid for an incomplete job. Please complete or deliver the job first.",
+                    );
+                    return;
+                  }
+                  setInvoiceStatus(newStatus);
+                }}
+              >
+                <SelectTrigger className="w-[140px] bg-input border-border text-xs">
+                  <SelectValue placeholder="Invoice Status" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border-border">
+                  <SelectItem value="UNPAID">Unpaid</SelectItem>
+                  <SelectItem value="PAID">Paid</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -595,7 +658,7 @@ export default function JobDetailPage() {
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent className="bg-popover border-border">
-                                    <SelectItem value="PARTS">Parts</SelectItem>
+                                    <SelectItem value="PART">Part</SelectItem>
                                     <SelectItem value="LABOR">Labor</SelectItem>
                                   </SelectContent>
                                 </Select>
@@ -778,6 +841,54 @@ export default function JobDetailPage() {
           </div>
         </div>
       </div>
+      <AlertDialog
+        open={showDeliveryConfirm}
+        onOpenChange={setShowDeliveryConfirm}
+      >
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">
+              Mark as Paid?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              This job is being marked as **Delivered** but the invoice is
+              currently **Unpaid**. Would you like to set the payment status to
+              **Paid** as well?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="border-border text-foreground hover:bg-secondary"
+              onClick={() => setShowDeliveryConfirm(false)}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <div className="flex flex-col-reverse sm:flex-row flex-1 sm:justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-border text-foreground hover:bg-secondary h-9 rounded-md px-3"
+                onClick={() => {
+                  if (pendingJobStatus) setCurrentStatus(pendingJobStatus);
+                  setShowDeliveryConfirm(false);
+                }}
+              >
+                Keep Unpaid
+              </Button>
+              <AlertDialogAction
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={() => {
+                  setInvoiceStatus("PAID");
+                  if (pendingJobStatus) setCurrentStatus(pendingJobStatus);
+                  setShowDeliveryConfirm(false);
+                }}
+              >
+                Set as Paid
+              </AlertDialogAction>
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkshopLayout>
   );
 }

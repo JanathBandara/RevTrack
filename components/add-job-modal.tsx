@@ -80,7 +80,7 @@ export function AddJobModal() {
         : (selectedVehicle?.current_mileage || 0);
 
       // 4. Submit Logic
-      const { error } = await supabase
+      const { data: newJob, error: jobError } = await supabase
         .from("job")
         .insert({
           vehicle_id: selectedVehicleId,
@@ -88,9 +88,22 @@ export function AddJobModal() {
           scheduled_date: scheduledDate,
           mileage_in: finalMileageValue,
           status: "PENDING",
-        } as any);
+        } as any)
+        .select()
+        .single();
 
-      if (error) throw error;
+      if (jobError) throw jobError;
+
+      // 4.5 Create Related Invoice
+      const { error: invoiceError } = await supabase
+        .from("invoice")
+        .insert({
+          job_id: newJob.id,
+          status: "UNPAID",
+          total_amount: 0,
+        });
+
+      if (invoiceError) throw invoiceError;
 
       // 5. Post-Submit
       setOpen(false);

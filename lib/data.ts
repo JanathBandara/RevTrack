@@ -5,64 +5,64 @@ export type JobStatus =
   | "IN_PROGRESS"
   | "WAITING_PARTS"
   | "COMPLETED"
-  | "DELIVERED"
+  | "DELIVERED";
 
-export type InvoiceStatus = "DRAFT" | "PENDING" | "PAID" | "CANCELLED"
-export type PaymentMethod = "CASH" | "CARD" | "TRANSFER" | "CHECK"
-export type InvoiceItemType = "PARTS" | "LABOR"
+export type InvoiceStatus = "UNPAID" | "PAID" | "CANCELLED";
+export type PaymentMethod = "CASH" | "CARD" | "TRANSFER" | "CHECK";
+export type InvoiceItemType = "PART" | "LABOR";
 
 // customer table
 export interface Customer {
-  id: string
-  name: string
-  phone: string
-  email: string
-  address: string
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
 }
 
 // vehicle table (linked to customer via customer_id)
 export interface Vehicle {
-  id: string
-  customer_id: string
-  reg_number: string
-  make: string
-  model: string
-  year: number
-  current_mileage: number
-  last_service_date: Date | null
+  id: string;
+  customer_id: string;
+  reg_number: string;
+  make: string;
+  model: string;
+  year: number;
+  current_mileage: number;
+  last_service_date: Date | null;
 }
 
 // job table (linked to vehicle via vehicle_id)
 export interface Job {
-  id: string
-  vehicle_id: string
-  status: JobStatus
-  complaint: string
-  mileage_in: number
-  scheduled_date: Date
-  mechanic_notes: string
-  created_at: Date
-  updated_at: Date
+  id: string;
+  vehicle_id: string;
+  status: JobStatus;
+  complaint: string;
+  mileage_in: number;
+  scheduled_date: Date;
+  mechanic_notes: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 // invoices table (linked to job via job_id)
 export interface Invoice {
-  id: string
-  job_id: string
-  status: InvoiceStatus
-  total_amount: number
-  payment_method: PaymentMethod | null
-  created_at: Date
+  id: string;
+  job_id: string;
+  status: InvoiceStatus;
+  total_amount: number;
+  payment_method: PaymentMethod | null;
+  created_at: Date;
 }
 
 // invoice_items table (linked to invoice via invoice_id)
 export interface InvoiceItem {
-  id: string
-  invoice_id: string
-  description: string
-  quantity: number
-  unit_price: number
-  type: InvoiceItemType
+  id: string;
+  invoice_id: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  type: InvoiceItemType;
 }
 
 // Mock Customers
@@ -102,7 +102,7 @@ export const customers: Customer[] = [
     email: "d.thompson@email.com",
     address: "654 Maple Drive, Springfield, IL 62705",
   },
-]
+];
 
 // Mock Vehicles
 export const vehicles: Vehicle[] = [
@@ -166,7 +166,7 @@ export const vehicles: Vehicle[] = [
     current_mileage: 8000,
     last_service_date: new Date("2026-01-29"),
   },
-]
+];
 
 // Mock Jobs
 export const jobs: Job[] = [
@@ -187,7 +187,8 @@ export const jobs: Job[] = [
     id: "job-2",
     vehicle_id: "veh-2",
     status: "WAITING_PARTS",
-    complaint: "Front and rear brake pad replacement. Rotors to be inspected for wear.",
+    complaint:
+      "Front and rear brake pad replacement. Rotors to be inspected for wear.",
     mileage_in: 62000,
     scheduled_date: new Date("2026-01-28"),
     mechanic_notes:
@@ -199,7 +200,8 @@ export const jobs: Job[] = [
     id: "job-3",
     vehicle_id: "veh-3",
     status: "PENDING",
-    complaint: "Customer reports AC not cooling. Full system diagnostic required.",
+    complaint:
+      "Customer reports AC not cooling. Full system diagnostic required.",
     mileage_in: 28000,
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes: "",
@@ -210,7 +212,8 @@ export const jobs: Job[] = [
     id: "job-4",
     vehicle_id: "veh-4",
     status: "DELIVERED",
-    complaint: "Full tire rotation with wheel balancing. Check tire pressure and condition.",
+    complaint:
+      "Full tire rotation with wheel balancing. Check tire pressure and condition.",
     mileage_in: 15000,
     scheduled_date: new Date("2026-01-23"),
     mechanic_notes:
@@ -225,7 +228,8 @@ export const jobs: Job[] = [
     complaint: "Full transmission fluid flush and filter replacement.",
     mileage_in: 78000,
     scheduled_date: new Date("2026-01-27"),
-    mechanic_notes: "Old fluid very dark - good call on the service. Installing new filter now.",
+    mechanic_notes:
+      "Old fluid very dark - good call on the service. Installing new filter now.",
     created_at: new Date("2026-01-26"),
     updated_at: new Date("2026-01-27"),
   },
@@ -233,7 +237,8 @@ export const jobs: Job[] = [
     id: "job-6",
     vehicle_id: "veh-6",
     status: "PENDING",
-    complaint: "Customer reported slow charging. Full battery diagnostic needed.",
+    complaint:
+      "Customer reported slow charging. Full battery diagnostic needed.",
     mileage_in: 8000,
     scheduled_date: new Date("2026-01-29"),
     mechanic_notes: "",
@@ -244,7 +249,8 @@ export const jobs: Job[] = [
     id: "job-7",
     vehicle_id: "veh-2",
     status: "PENDING",
-    complaint: "Customer reports clunking noise from front end. Full suspension inspection.",
+    complaint:
+      "Customer reports clunking noise from front end. Full suspension inspection.",
     mileage_in: 62500,
     scheduled_date: new Date("2026-01-30"),
     mechanic_notes: "",
@@ -258,18 +264,19 @@ export const jobs: Job[] = [
     complaint: "Check engine light on. Diagnostic and repair as needed.",
     mileage_in: 27500,
     scheduled_date: new Date("2026-01-26"),
-    mechanic_notes: "Replaced O2 sensor. CEL cleared. Test drive complete, no issues.",
+    mechanic_notes:
+      "Replaced O2 sensor. CEL cleared. Test drive complete, no issues.",
     created_at: new Date("2026-01-24"),
     updated_at: new Date("2026-01-26"),
   },
-]
+];
 
 // Mock Invoices
 export const invoices: Invoice[] = [
   {
     id: "inv-1",
     job_id: "job-1",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 363.92,
     payment_method: null,
     created_at: new Date("2026-01-25"),
@@ -277,7 +284,7 @@ export const invoices: Invoice[] = [
   {
     id: "inv-2",
     job_id: "job-2",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 335.97,
     payment_method: null,
     created_at: new Date("2026-01-24"),
@@ -285,7 +292,7 @@ export const invoices: Invoice[] = [
   {
     id: "inv-3",
     job_id: "job-3",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 89.99,
     payment_method: null,
     created_at: new Date("2026-01-26"),
@@ -301,7 +308,7 @@ export const invoices: Invoice[] = [
   {
     id: "inv-5",
     job_id: "job-5",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 419.88,
     payment_method: null,
     created_at: new Date("2026-01-26"),
@@ -309,7 +316,7 @@ export const invoices: Invoice[] = [
   {
     id: "inv-6",
     job_id: "job-6",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 149.99,
     payment_method: null,
     created_at: new Date("2026-01-27"),
@@ -317,7 +324,7 @@ export const invoices: Invoice[] = [
   {
     id: "inv-7",
     job_id: "job-7",
-    status: "DRAFT",
+    status: "UNPAID",
     total_amount: 75.0,
     payment_method: null,
     created_at: new Date("2026-01-27"),
@@ -325,12 +332,12 @@ export const invoices: Invoice[] = [
   {
     id: "inv-8",
     job_id: "job-8",
-    status: "PENDING",
+    status: "UNPAID",
     total_amount: 245.0,
     payment_method: null,
     created_at: new Date("2026-01-24"),
   },
-]
+];
 
 // Mock Invoice Items
 export const invoiceItems: InvoiceItem[] = [
@@ -341,7 +348,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Full Synthetic Oil (5W-30)",
     quantity: 5,
     unit_price: 12.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-2",
@@ -349,7 +356,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Oil Filter",
     quantity: 1,
     unit_price: 18.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-3",
@@ -357,7 +364,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Valve Cover Gasket",
     quantity: 1,
     unit_price: 45.0,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-4",
@@ -382,7 +389,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Front)",
     quantity: 1,
     unit_price: 89.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-7",
@@ -390,7 +397,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Rear)",
     quantity: 1,
     unit_price: 79.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-8",
@@ -398,7 +405,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Brake Fluid",
     quantity: 1,
     unit_price: 15.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-9",
@@ -441,7 +448,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Fluid (ATF)",
     quantity: 12,
     unit_price: 8.99,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-14",
@@ -449,7 +456,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Filter",
     quantity: 1,
     unit_price: 35.0,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-15",
@@ -457,7 +464,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Gasket",
     quantity: 1,
     unit_price: 22.0,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-16",
@@ -492,7 +499,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "O2 Sensor",
     quantity: 1,
     unit_price: 125.0,
-    type: "PARTS",
+    type: "PART",
   },
   {
     id: "item-20",
@@ -502,168 +509,182 @@ export const invoiceItems: InvoiceItem[] = [
     unit_price: 120.0,
     type: "LABOR",
   },
-]
+];
 
 // Helper functions to get related data
 export function getCustomerById(id: string): Customer | undefined {
-  return customers.find((c) => c.id === id)
+  return customers.find((c) => c.id === id);
 }
 
 export function getVehicleById(id: string): Vehicle | undefined {
-  return vehicles.find((v) => v.id === id)
+  return vehicles.find((v) => v.id === id);
 }
 
 export function getJobById(id: string): Job | undefined {
-  return jobs.find((j) => j.id === id)
+  return jobs.find((j) => j.id === id);
 }
 
 export function getInvoiceByJobId(jobId: string): Invoice | undefined {
-  return invoices.find((i) => i.job_id === jobId)
+  return invoices.find((i) => i.job_id === jobId);
 }
 
 export function getInvoiceItemsByInvoiceId(invoiceId: string): InvoiceItem[] {
-  return invoiceItems.filter((i) => i.invoice_id === invoiceId)
+  return invoiceItems.filter((i) => i.invoice_id === invoiceId);
 }
 
 export function getVehiclesByCustomerId(customerId: string): Vehicle[] {
-  return vehicles.filter((v) => v.customer_id === customerId)
+  return vehicles.filter((v) => v.customer_id === customerId);
 }
 
-export function getCustomerByVehicleId(vehicleId: string): Customer | undefined {
-  const vehicle = getVehicleById(vehicleId)
-  if (!vehicle) return undefined
-  return getCustomerById(vehicle.customer_id)
+export function getCustomerByVehicleId(
+  vehicleId: string,
+): Customer | undefined {
+  const vehicle = getVehicleById(vehicleId);
+  if (!vehicle) return undefined;
+  return getCustomerById(vehicle.customer_id);
 }
 
 export function getJobsByStatus(status: JobStatus): Job[] {
-  return jobs.filter((j) => j.status === status)
+  return jobs.filter((j) => j.status === status);
 }
 
 export function getJobsWithDetails() {
   return jobs.map((job) => {
-    const vehicle = getVehicleById(job.vehicle_id)
-    const customer = vehicle ? getCustomerById(vehicle.customer_id) : undefined
-    const invoice = getInvoiceByJobId(job.id)
-    const items = invoice ? getInvoiceItemsByInvoiceId(invoice.id) : []
+    const vehicle = getVehicleById(job.vehicle_id);
+    const customer = vehicle ? getCustomerById(vehicle.customer_id) : undefined;
+    const invoice = getInvoiceByJobId(job.id);
+    const items = invoice ? getInvoiceItemsByInvoiceId(invoice.id) : [];
     return {
       ...job,
       vehicle,
       customer,
       invoice,
       invoiceItems: items,
-    }
-  })
+    };
+  });
 }
 
 export function calculateInvoiceTotal(items: InvoiceItem[]): number {
-  return items.reduce((total, item) => total + item.quantity * item.unit_price, 0)
+  return items.reduce(
+    (total, item) => total + item.quantity * item.unit_price,
+    0,
+  );
 }
 
 export function getUrgentJobs() {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const twoDaysFromNow = new Date(today)
-  twoDaysFromNow.setDate(twoDaysFromNow.getDate() + 2)
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const twoDaysFromNow = new Date(today);
+  twoDaysFromNow.setDate(twoDaysFromNow.getDate() + 2);
 
   return jobs
     .filter((j) => {
-      const scheduledDate = new Date(j.scheduled_date)
-      scheduledDate.setHours(0, 0, 0, 0)
+      const scheduledDate = new Date(j.scheduled_date);
+      scheduledDate.setHours(0, 0, 0, 0);
       return (
         scheduledDate <= twoDaysFromNow &&
         j.status !== "COMPLETED" &&
         j.status !== "DELIVERED"
-      )
+      );
     })
     .sort((a, b) => a.scheduled_date.getTime() - b.scheduled_date.getTime())
     .map((job) => {
-      const vehicle = getVehicleById(job.vehicle_id)
-      const customer = vehicle ? getCustomerById(vehicle.customer_id) : undefined
-      return { ...job, vehicle, customer }
-    })
+      const vehicle = getVehicleById(job.vehicle_id);
+      const customer = vehicle
+        ? getCustomerById(vehicle.customer_id)
+        : undefined;
+      return { ...job, vehicle, customer };
+    });
 }
 
 export function getTodaysJobs() {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
   return jobs.filter((j) => {
-    const scheduledDate = new Date(j.scheduled_date)
-    scheduledDate.setHours(0, 0, 0, 0)
+    const scheduledDate = new Date(j.scheduled_date);
+    scheduledDate.setHours(0, 0, 0, 0);
     return (
       scheduledDate.getTime() === today.getTime() &&
       j.status !== "COMPLETED" &&
       j.status !== "DELIVERED"
-    )
-  })
+    );
+  });
 }
 
 export function getPendingRevenue(): number {
   return jobs
     .filter((j) => j.status !== "COMPLETED" && j.status !== "DELIVERED")
     .reduce((total, job) => {
-      const invoice = getInvoiceByJobId(job.id)
-      return total + (invoice?.total_amount || 0)
-    }, 0)
+      const invoice = getInvoiceByJobId(job.id);
+      return total + (invoice?.total_amount || 0);
+    }, 0);
 }
 
 export function getActiveVehiclesCount(): number {
   const activeVehicleIds = new Set(
     jobs
       .filter((j) => j.status !== "COMPLETED" && j.status !== "DELIVERED")
-      .map((j) => j.vehicle_id)
-  )
-  return activeVehicleIds.size
+      .map((j) => j.vehicle_id),
+  );
+  return activeVehicleIds.size;
 }
 
 export function searchCustomers(query: string): Customer[] {
-  const lowerQuery = query.toLowerCase()
+  const lowerQuery = query.toLowerCase();
   return customers.filter(
     (c) =>
       c.name.toLowerCase().includes(lowerQuery) ||
       c.phone.includes(query) ||
-      c.email.toLowerCase().includes(lowerQuery)
-  )
+      c.email.toLowerCase().includes(lowerQuery),
+  );
 }
 
 export function searchVehicles(query: string): Vehicle[] {
-  const lowerQuery = query.toLowerCase()
+  const lowerQuery = query.toLowerCase();
   return vehicles.filter(
     (v) =>
       v.reg_number.toLowerCase().includes(lowerQuery) ||
       v.make.toLowerCase().includes(lowerQuery) ||
-      v.model.toLowerCase().includes(lowerQuery)
-  )
+      v.model.toLowerCase().includes(lowerQuery),
+  );
 }
 
-export function getJobsByScheduledDate(date: Date): ReturnType<typeof getJobsWithDetails> {
-  const dateKey = date.toISOString().split("T")[0]
+export function getJobsByScheduledDate(
+  date: Date,
+): ReturnType<typeof getJobsWithDetails> {
+  const dateKey = date.toISOString().split("T")[0];
   return getJobsWithDetails().filter(
-    (job) => job.scheduled_date.toISOString().split("T")[0] === dateKey
-  )
+    (job) => job.scheduled_date.toISOString().split("T")[0] === dateKey,
+  );
 }
 
-export function getJobsByVehicleId(vehicleId: string): ReturnType<typeof getJobsWithDetails> {
-  return getJobsWithDetails().filter((job) => job.vehicle_id === vehicleId)
+export function getJobsByVehicleId(
+  vehicleId: string,
+): ReturnType<typeof getJobsWithDetails> {
+  return getJobsWithDetails().filter((job) => job.vehicle_id === vehicleId);
 }
 
-export function updateVehicleOwner(vehicleId: string, newCustomerId: string): void {
-  const vehicle = getVehicleById(vehicleId)
+export function updateVehicleOwner(
+  vehicleId: string,
+  newCustomerId: string,
+): void {
+  const vehicle = getVehicleById(vehicleId);
   if (vehicle) {
-    vehicle.customer_id = newCustomerId
+    vehicle.customer_id = newCustomerId;
   }
 }
 
 export function updateVehicleMileage(vehicleId: string, mileage: number): void {
-  const vehicle = getVehicleById(vehicleId)
+  const vehicle = getVehicleById(vehicleId);
   if (vehicle) {
-    vehicle.current_mileage = mileage
+    vehicle.current_mileage = mileage;
   }
 }
 
 export function updateVehicleServiceDate(vehicleId: string, date: Date): void {
-  const vehicle = getVehicleById(vehicleId)
+  const vehicle = getVehicleById(vehicleId);
   if (vehicle) {
-    vehicle.last_service_date = date
+    vehicle.last_service_date = date;
   }
 }

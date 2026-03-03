@@ -14,8 +14,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { calculateInvoiceTotal, getJobsWithDetails } from "@/lib/data";
-
+import { formatCurrency } from "@/lib/formatters";
+import { useFinanceData } from "@/hooks/useFinanceData";
 const statusConfig = {
   PENDING: {
     label: "Pending",
@@ -39,54 +39,92 @@ const statusConfig = {
   },
 };
 
-import { formatCurrency } from "@/lib/formatters";
-
 export default function FinancesPage() {
-  // Get all jobs with their related data
-  const jobsWithDetails = getJobsWithDetails();
+  const { jobs, loading, error } = useFinanceData();
 
-  // Calculate totals
+  if (loading) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-[calc(100vh-200px)] items-center justify-center">
+          <div className="flex flex-col items-center gap-2">
+            <TrendingUp className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground animate-pulse">
+              Loading Financial Data...
+            </p>
+          </div>
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center text-destructive">
+          Error loading finances: {error}
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  // Calculate totals from real data
+  const jobsWithDetails = jobs;
+
   const completedJobs = jobsWithDetails.filter(
-    (j) => j.status === "COMPLETED" || j.status === "DELIVERED",
+    (j: any) => j.status === "COMPLETED" || j.status === "DELIVERED",
   );
   const pendingJobs = jobsWithDetails.filter(
-    (j) => j.status !== "COMPLETED" && j.status !== "DELIVERED",
+    (j: any) => j.status !== "COMPLETED" && j.status !== "DELIVERED",
   );
 
+  const calculateTotal = (job: any) => {
+    if (job.invoice?.total_amount) return job.invoice.total_amount;
+    return (job.invoiceItems || []).reduce(
+      (sum: number, item: any) => sum + (item.quantity || 1) * item.unit_price,
+      0,
+    );
+  };
+
   const completedRevenue = completedJobs.reduce(
-    (sum, job) => sum + calculateInvoiceTotal(job.invoiceItems || []),
+    (sum: number, job: any) => sum + calculateTotal(job),
     0,
   );
 
   const pendingRevenue = pendingJobs.reduce(
-    (sum, job) => sum + calculateInvoiceTotal(job.invoiceItems || []),
+    (sum: number, job: any) => sum + calculateTotal(job),
     0,
   );
 
-  const totalParts = jobsWithDetails.reduce((sum, job) => {
+  const totalParts = jobsWithDetails.reduce((sum: number, job: any) => {
     const items = job.invoiceItems || [];
     return (
       sum +
       items
-        .filter((item) => item.type === "PARTS")
-        .reduce((itemSum, item) => itemSum + item.quantity * item.unit_price, 0)
+        .filter((item: any) => item.type === "PART")
+        .reduce(
+          (itemSum: number, item: any) =>
+            itemSum + (item.quantity || 1) * item.unit_price,
+          0,
+        )
     );
   }, 0);
 
-  const totalLabor = jobsWithDetails.reduce((sum, job) => {
+  const totalLabor = jobsWithDetails.reduce((sum: number, job: any) => {
     const items = job.invoiceItems || [];
     return (
       sum +
       items
-        .filter((item) => item.type === "LABOR")
-        .reduce((itemSum, item) => itemSum + item.quantity * item.unit_price, 0)
+        .filter((item: any) => item.type === "LABOR")
+        .reduce(
+          (itemSum: number, item: any) =>
+            itemSum + (item.quantity || 1) * item.unit_price,
+          0,
+        )
     );
   }, 0);
 
-  // Recent invoices (sorted by date)
-  const recentJobs = [...jobsWithDetails]
-    .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
-    .slice(0, 10);
+  // Recent invoices (already sorted by hook)
+  const recentJobs = jobsWithDetails.slice(0, 10);
 
   return (
     <WorkshopLayout>
@@ -153,8 +191,9 @@ export default function FinancesPage() {
                 </TableHeader>
                 <TableBody>
                   {recentJobs.map((job) => {
-                    const status = statusConfig[job.status];
-                    const total = calculateInvoiceTotal(job.invoiceItems || []);
+                    const status = (statusConfig as any)[job.status] ||
+                      statusConfig.PENDING;
+                    const total = calculateTotal(job);
 
                     return (
                       <TableRow key={job.id} className="border-border">
