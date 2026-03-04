@@ -167,6 +167,23 @@ export default function CalendarPage() {
           </div>
         </div>
 
+        {/* Status Legend */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2 px-1">
+          {Object.entries(statusConfig).map(([key, config]) => (
+            <div key={key} className="flex items-center gap-2">
+              <div
+                className={cn(
+                  "w-2.5 h-2.5 rounded-full",
+                  config.className.replace("/20", "").replace("text-", "bg-"),
+                )}
+              />
+              <span className="text-xs font-medium text-muted-foreground">
+                {config.label}
+              </span>
+            </div>
+          ))}
+        </div>
+
         {/* Calendar Grid */}
         <Card className="bg-card border-border overflow-hidden">
           <CardContent className="p-0">
