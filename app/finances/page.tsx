@@ -38,18 +38,20 @@ const statusConfig = {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
   },
-  // Invoice Statuses
+};
+
+const invoiceStatusConfig = {
   PAID: {
     label: "Paid",
     className: "bg-primary/20 text-primary border-primary/30",
   },
   UNPAID: {
     label: "Unpaid",
-    className: "bg-destructive/20 text-destructive border-destructive/30",
+    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "bg-muted/20 text-muted border-muted/30",
+    className: "bg-destructive/20 text-destructive border-destructive/30",
   },
 };
 
@@ -139,8 +141,10 @@ export default function FinancesPage() {
     }%`
     : "0% / 0%";
 
-  // Recent invoices (Map over first 10 jobs)
-  const recentJobs = jobs.slice(0, 10);
+  // Recent invoices (Only jobs with invoices, first 10)
+  const recentInvoices = jobs
+    .filter((job) => job.invoice && job.invoice.length > 0)
+    .slice(0, 10);
 
   return (
     <WorkshopLayout>
@@ -168,7 +172,7 @@ export default function FinancesPage() {
             icon={<TrendingUp className="h-5 w-5" />}
           />
           <StatCard
-            title="Projected Pipeline"
+            title="Work in Progress"
             value={formatCurrency(projectedPipeline)}
             icon={<Package className="h-5 w-5" />}
           />
@@ -206,11 +210,15 @@ export default function FinancesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recentJobs.map((job) => {
+                  {recentInvoices.map((job) => {
                     const inv = job.invoice?.[0];
-                    const invStatus = inv?.status || "PENDING";
-                    const status = (statusConfig as any)[invStatus] ||
-                      statusConfig.PENDING;
+                    const invStatus = inv?.status || "UNPAID";
+                    const status = (invoiceStatusConfig as any)[invStatus] ||
+                      invoiceStatusConfig.UNPAID;
+
+                    const isInProgress = !["COMPLETED", "DELIVERED"].includes(
+                      job.status,
+                    );
 
                     return (
                       <TableRow key={job.id} className="border-border">
@@ -228,6 +236,7 @@ export default function FinancesPage() {
                             className={cn("text-[10px]", status.className)}
                           >
                             {status.label}
+                            {isInProgress && "*"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-semibold text-card-foreground">
@@ -238,6 +247,9 @@ export default function FinancesPage() {
                   })}
                 </TableBody>
               </Table>
+            </div>
+            <div className="mt-4 text-xs text-muted-foreground italic">
+              * Projected invoice for a job that is still in progress.
             </div>
           </CardContent>
         </Card>
