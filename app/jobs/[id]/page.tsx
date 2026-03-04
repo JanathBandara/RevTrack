@@ -1,8 +1,8 @@
 "use client";
 
-import { notFound, useParams } from "next/navigation";
+import { notFound, useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Car,
@@ -109,6 +109,7 @@ function formatDate(dateValue: string | Date | null | undefined): string {
 }
 export default function JobDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const id = params.id as string;
 
   const { job, loading, error, refreshJob } = useJobDetail(id);
@@ -121,9 +122,65 @@ export default function JobDetailPage() {
   const [invoiceStatus, setInvoiceStatus] = useState<InvoiceStatus>("UNPAID");
   const [isSaving, setIsSaving] = useState(false);
   const [showDeliveryConfirm, setShowDeliveryConfirm] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [pendingJobStatus, setPendingJobStatus] = useState<JobStatus | null>(
     null,
   );
+
+  // Track if changes have been made
+  const hasUnsavedChanges = useMemo(() => {
+    if (!job) return false;
+
+    const notesChanged = mechanicNotes !== (job.mechanic_notes || "");
+    const statusChanged = currentStatus !== job.status;
+
+    let invItemsChanged = false;
+    const originalInvItems = (job.invoice && job.invoice[0]?.invoice_items) ||
+      [];
+    const originalInvStatus = (job.invoice && job.invoice[0]?.status) ||
+      "UNPAID";
+
+    const invStatusChanged = invoiceStatus !== originalInvStatus;
+
+    if (invoiceItemsList.length !== originalInvItems.length) {
+      invItemsChanged = true;
+    } else {
+      for (let i = 0; i < invoiceItemsList.length; i++) {
+        const current = invoiceItemsList[i];
+        const original = originalInvItems[i];
+        if (
+          current.description !== original.description ||
+          current.quantity !== original.quantity ||
+          current.unit_price !== original.unit_price ||
+          current.type !== original.type
+        ) {
+          invItemsChanged = true;
+          break;
+        }
+      }
+    }
+
+    return notesChanged || statusChanged || invItemsChanged || invStatusChanged;
+  }, [
+    job,
+    mechanicNotes,
+    currentStatus,
+    invoiceItemsList,
+    invoiceStatus,
+  ]);
+
+  // Browser-level navigation block
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Load initial data
   useEffect(() => {
@@ -232,9 +289,11 @@ export default function JobDetailPage() {
     } catch (err: any) {
       console.error("Error saving job:", err);
       toast.error(`Error saving: ${err.message}`);
+      return false;
     } finally {
       setIsSaving(false);
     }
+    return true;
   };
 
   if (loading) {
@@ -411,14 +470,21 @@ export default function JobDetailPage() {
       <div className="space-y-6 print:hidden">
         {/* Header */}
         <div className="flex flex-col gap-4">
-          <Button variant="ghost" size="sm" asChild className="w-fit -ml-2">
-            <Link
-              href="/jobs"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Jobs
-            </Link>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              if (hasUnsavedChanges) {
+                e.preventDefault();
+                setShowExitConfirm(true);
+              } else {
+                router.push("/jobs");
+              }
+            }}
+            className="w-fit -ml-2 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Jobs
           </Button>
 
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -841,6 +907,51 @@ export default function JobDetailPage() {
           </div>
         </div>
       </div>
+      <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">
+              Unsaved Changes
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              You have unsaved changes. Do you want to save them before leaving?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex flex-col sm:flex-row gap-2">
+            <AlertDialogCancel
+              className="border-border text-foreground hover:bg-secondary m-0"
+              onClick={() => setShowExitConfirm(false)}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 flex-1 sm:justify-end">
+              <Button
+                variant="outline"
+                className="border-border text-foreground hover:bg-secondary h-9 rounded-md px-3"
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  router.push("/jobs");
+                }}
+              >
+                Discard
+              </Button>
+              <Button
+                className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+                onClick={async () => {
+                  const success = await handleSave();
+                  if (success) {
+                    setShowExitConfirm(false);
+                    router.push("/jobs");
+                  }
+                }}
+              >
+                Save & Exit
+              </Button>
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog
         open={showDeliveryConfirm}
         onOpenChange={setShowDeliveryConfirm}
