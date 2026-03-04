@@ -12,35 +12,14 @@ export function useFinanceData() {
                 setLoading(true);
                 const { data, error } = await supabase
                     .from("job")
-                    .select(`
-            *,
-            vehicle (*),
-            invoice (
-              *,
-              invoice_items (*)
-            )
-          `)
+                    .select(
+                        "*, vehicle(reg_number, make, model, customer(name)), invoice(*, invoice_items(*))",
+                    )
                     .order("created_at", { ascending: false });
 
                 if (error) throw error;
 
-                // Flatten some data if needed for easier use in components
-                const formattedData = (data as any[]).map((job) => {
-                    // Supabase returns invoice as an array or single object depending on relation
-                    // In this case it's usually 1:1 but select returns array sometimes
-                    const invoice = Array.isArray(job.invoice)
-                        ? job.invoice[0]
-                        : job.invoice;
-                    const invoiceItems = invoice?.invoice_items || [];
-
-                    return {
-                        ...job,
-                        invoice,
-                        invoiceItems,
-                    };
-                });
-
-                setJobs(formattedData);
+                setJobs(data || []);
             } catch (err: any) {
                 console.error("Error fetching finance data:", err);
                 setError(err.message);

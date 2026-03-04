@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { useFinanceData } from "@/hooks/useFinanceData";
 const statusConfig = {
+  // Job Statuses
   PENDING: {
     label: "Pending",
     className: "bg-chart-3/20 text-chart-3 border-chart-3/30",
@@ -31,11 +32,24 @@ const statusConfig = {
   },
   COMPLETED: {
     label: "Completed",
-    className: "bg-primary/20 text-primary border-primary/30",
+    className: "bg-chart-1/20 text-chart-1 border-chart-1/30",
   },
   DELIVERED: {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+  },
+  // Invoice Statuses
+  PAID: {
+    label: "Paid",
+    className: "bg-primary/20 text-primary border-primary/30",
+  },
+  UNPAID: {
+    label: "Unpaid",
+    className: "bg-destructive/20 text-destructive border-destructive/30",
+  },
+  CANCELLED: {
+    label: "Cancelled",
+    className: "bg-muted/20 text-muted border-muted/30",
   },
 };
 
@@ -67,64 +81,66 @@ export default function FinancesPage() {
     );
   }
 
-  // Calculate totals from real data
-  const jobsWithDetails = jobs;
-
-  const completedJobs = jobsWithDetails.filter(
-    (j: any) => j.status === "COMPLETED" || j.status === "DELIVERED",
-  );
-  const pendingJobs = jobsWithDetails.filter(
-    (j: any) => j.status !== "COMPLETED" && j.status !== "DELIVERED",
-  );
-
-  const calculateTotal = (job: any) => {
-    if (job.invoice?.total_amount) return job.invoice.total_amount;
-    return (job.invoiceItems || []).reduce(
-      (sum: number, item: any) => sum + (item.quantity || 1) * item.unit_price,
-      0,
-    );
-  };
-
-  const completedRevenue = completedJobs.reduce(
-    (sum: number, job: any) => sum + calculateTotal(job),
-    0,
-  );
-
-  const pendingRevenue = pendingJobs.reduce(
-    (sum: number, job: any) => sum + calculateTotal(job),
-    0,
-  );
-
-  const totalParts = jobsWithDetails.reduce((sum: number, job: any) => {
-    const items = job.invoiceItems || [];
-    return (
-      sum +
-      items
-        .filter((item: any) => item.type === "PART")
-        .reduce(
-          (itemSum: number, item: any) =>
-            itemSum + (item.quantity || 1) * item.unit_price,
-          0,
-        )
-    );
+  // 1. Revenue Collected: Sum of inv.total_amount where inv.status === 'PAID'
+  const revenueCollected = jobs.reduce((sum, job) => {
+    const inv = job.invoice?.[0];
+    if (inv?.status === "PAID") {
+      return sum + (inv.total_amount || 0);
+    }
+    return sum;
   }, 0);
 
-  const totalLabor = jobsWithDetails.reduce((sum: number, job: any) => {
-    const items = job.invoiceItems || [];
-    return (
-      sum +
-      items
-        .filter((item: any) => item.type === "LABOR")
-        .reduce(
-          (itemSum: number, item: any) =>
-            itemSum + (item.quantity || 1) * item.unit_price,
-          0,
-        )
-    );
+  // 2. Outstanding Payments: Sum of inv.total_amount where inv.status === 'UNPAID' AND job.status is 'COMPLETED' or 'DELIVERED'
+  const outstandingPayments = jobs.reduce((sum, job) => {
+    const inv = job.invoice?.[0];
+    if (
+      inv?.status === "UNPAID" &&
+      (job.status === "COMPLETED" || job.status === "DELIVERED")
+    ) {
+      return sum + (inv.total_amount || 0);
+    }
+    return sum;
   }, 0);
 
-  // Recent invoices (already sorted by hook)
-  const recentJobs = jobsWithDetails.slice(0, 10);
+  // 3. Projected Pipeline: Sum of inv.total_amount where inv.status === 'UNPAID' AND job.status is 'PENDING', 'IN_PROGRESS', or 'WAITING_PARTS'
+  const projectedPipeline = jobs.reduce((sum, job) => {
+    const inv = job.invoice?.[0];
+    if (
+      inv?.status === "UNPAID" &&
+      ["PENDING", "IN_PROGRESS", "WAITING_PARTS"].includes(job.status)
+    ) {
+      return sum + (inv.total_amount || 0);
+    }
+    return sum;
+  }, 0);
+
+  // 4. Parts vs Labor (Paid): For all jobs with PAID invoices, calculate percentage split
+  let totalPartsPaid = 0;
+  let totalLaborPaid = 0;
+
+  jobs.forEach((job) => {
+    const inv = job.invoice?.[0];
+    if (inv?.status === "PAID") {
+      const items = inv.invoice_items || [];
+      items.forEach((item: any) => {
+        if (item.type === "PART") {
+          totalPartsPaid += (item.quantity || 1) * (item.unit_price || 0);
+        } else if (item.type === "LABOR") {
+          totalLaborPaid += (item.quantity || 1) * (item.unit_price || 0);
+        }
+      });
+    }
+  });
+
+  const totalPaid = totalPartsPaid + totalLaborPaid;
+  const partsVsLabor = totalPaid > 0
+    ? `${Math.round((totalPartsPaid / totalPaid) * 100)}% / ${
+      Math.round((totalLaborPaid / totalPaid) * 100)
+    }%`
+    : "0% / 0%";
+
+  // Recent invoices (Map over first 10 jobs)
+  const recentJobs = jobs.slice(0, 10);
 
   return (
     <WorkshopLayout>
@@ -142,23 +158,23 @@ export default function FinancesPage() {
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Completed Revenue"
-            value={formatCurrency(completedRevenue)}
+            title="Revenue Collected"
+            value={formatCurrency(revenueCollected)}
             icon={<Banknote className="h-5 w-5" />}
           />
           <StatCard
-            title="Pending Revenue"
-            value={formatCurrency(pendingRevenue)}
+            title="Outstanding Payments"
+            value={formatCurrency(outstandingPayments)}
             icon={<TrendingUp className="h-5 w-5" />}
           />
           <StatCard
-            title="Parts Revenue"
-            value={formatCurrency(totalParts)}
+            title="Projected Pipeline"
+            value={formatCurrency(projectedPipeline)}
             icon={<Package className="h-5 w-5" />}
           />
           <StatCard
-            title="Labor Revenue"
-            value={formatCurrency(totalLabor)}
+            title="Parts vs Labor (Paid)"
+            value={partsVsLabor}
             icon={<Wrench className="h-5 w-5" />}
           />
         </div>
@@ -182,7 +198,7 @@ export default function FinancesPage() {
                       Vehicle
                     </TableHead>
                     <TableHead className="text-muted-foreground font-semibold text-center">
-                      Status
+                      Invoice Status
                     </TableHead>
                     <TableHead className="text-muted-foreground font-semibold text-right">
                       Amount
@@ -191,9 +207,10 @@ export default function FinancesPage() {
                 </TableHeader>
                 <TableBody>
                   {recentJobs.map((job) => {
-                    const status = (statusConfig as any)[job.status] ||
+                    const inv = job.invoice?.[0];
+                    const invStatus = inv?.status || "PENDING";
+                    const status = (statusConfig as any)[invStatus] ||
                       statusConfig.PENDING;
-                    const total = calculateTotal(job);
 
                     return (
                       <TableRow key={job.id} className="border-border">
@@ -214,7 +231,7 @@ export default function FinancesPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-semibold text-card-foreground">
-                          {formatCurrency(total)}
+                          {formatCurrency(inv?.total_amount || 0)}
                         </TableCell>
                       </TableRow>
                     );
