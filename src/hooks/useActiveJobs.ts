@@ -1,18 +1,24 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Database } from '@/types/database';
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { Database } from "@/types/database";
 
 // Helper type to make the code cleaner
-type JobWithDetails = Database['public']['Tables']['job']['Row'] & {
+type JobWithDetails = Database["public"]["Tables"]["job"]["Row"] & {
   vehicle: {
     reg_number: string;
     make: string;
     model: string;
     customer: {
       name: string;
-      phone: string;
-    }
-  }
+    };
+  };
+  customer?: {
+    name: string;
+  };
+  invoice: {
+    total_amount: number | null;
+    status: string;
+  }[];
 };
 
 export function useActiveJobs() {
@@ -22,30 +28,23 @@ export function useActiveJobs() {
   useEffect(() => {
     async function fetchJobs() {
       // Fetch jobs that are NOT completed or delivered
-      // Note: TypeScript now knows 'status', 'reg_number', etc. exist!
       const { data, error } = await supabase
-        .from('job')
-        .select(`
-          *,
-          vehicle (
-            reg_number,
-            make,
-            model,
-            customer (
-              name,
-              phone
-            )
-          )
-        `)
-        .not('status', 'in', '("COMPLETED","DELIVERED")') 
-        .order('scheduled_date', { ascending: true });
+        .from("job")
+        .select(
+          "*, vehicle(reg_number, make, model, customer(name)), invoice(total_amount, status)",
+        )
+        .not("status", "in", '("COMPLETED","DELIVERED")')
+        .order("scheduled_date", { ascending: true });
 
       if (error) {
-        console.error('Error fetching jobs:', error);
+        console.error("Error fetching jobs:", error);
       } else {
-        // @ts-ignore: Supabase types for joined tables can be tricky, 
-        // strictly speaking data is compatible but TS might complain about arrays vs single objects.
-        setJobs(data as any); 
+        // Map data to flatten customer for compatibility
+        const formattedJobs = (data as any[]).map((job) => ({
+          ...job,
+          customer: job.vehicle?.customer,
+        }));
+        setJobs(formattedJobs);
       }
       setLoading(false);
     }
