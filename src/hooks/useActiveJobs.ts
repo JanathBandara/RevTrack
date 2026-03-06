@@ -33,7 +33,7 @@ export function useActiveJobs() {
         .select(
           "*, vehicle(reg_number, make, model, customer(name)), invoice(total_amount, status)",
         )
-        .not("status", "in", '("COMPLETED","DELIVERED")')
+        .not("status", "in", '("COMPLETED","DELIVERED","CANCELLED")')
         .order("scheduled_date", { ascending: true });
 
       if (error) {
