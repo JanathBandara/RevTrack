@@ -87,10 +87,10 @@ function SidebarContent({
         {!collapsed && (
           <div className="flex flex-col">
             <span className="font-bold text-sidebar-foreground tracking-tight">
-              AutoShop Pro
+              RevTrack | Rev.1
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
-              Workshop Manager
+              Tracking every rev of the business
             </span>
           </div>
         )}
@@ -127,16 +127,16 @@ function SidebarContent({
         >
           <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
             <span className="text-xs font-semibold text-secondary-foreground">
-              JD
+              DEW
             </span>
           </div>
           {!collapsed && (
             <div className="flex flex-col">
               <span className="text-sm font-medium text-sidebar-foreground">
-                John Doe
+                Dayan Engineering Works
               </span>
               <span className="text-xs text-sidebar-foreground/50">
-                Lead Mechanic
+                Automotive Engineering
               </span>
             </div>
           )}

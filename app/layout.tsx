@@ -9,9 +9,9 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AutoShop Pro - Workshop Management System",
+  title: "RevTrack - Tracking every rev of the business",
   description:
-    "Professional workshop management system for automobile mechanics",
+    "Professional workshop management system for tracking every rev of the business",
   generator: "v0.app",
   icons: {
     icon: [
