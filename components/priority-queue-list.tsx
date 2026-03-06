@@ -73,6 +73,9 @@ function PriorityJobCard({ job }: { job: any }) {
                         <span className="font-mono font-bold text-sm bg-primary/10 text-primary px-1.5 py-0.5 rounded">
                             {job.vehicle?.reg_number}
                         </span>
+                        <span className="text-muted-foreground text-[10px] font-mono">
+                            #{job.job_number}
+                        </span>
                         <Badge
                             variant="outline"
                             className={cn("text-[10px]", status.className)}

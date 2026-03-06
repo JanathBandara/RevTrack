@@ -517,7 +517,7 @@ export default function JobDetailPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
-                  Job #{job.id.split("-")[1]}
+                  Job #{job.job_number}
                 </h1>
                 <Badge
                   variant="outline"

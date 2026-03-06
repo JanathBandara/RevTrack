@@ -42,6 +42,7 @@ export interface Job {
   mileage_in: number;
   scheduled_date: Date;
   mechanic_notes: string;
+  job_number: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -181,6 +182,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes:
       "Found minor valve cover leak. Recommended replacement. Customer approved additional repair.",
+    job_number: 1001,
     created_at: new Date("2026-01-25"),
     updated_at: new Date("2026-01-27"),
   },
@@ -194,6 +196,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-28"),
     mechanic_notes:
       "Rotors are within spec, no replacement needed. Waiting for premium brake pads - ETA tomorrow.",
+    job_number: 1002,
     created_at: new Date("2026-01-24"),
     updated_at: new Date("2026-01-26"),
   },
@@ -206,6 +209,7 @@ export const jobs: Job[] = [
     mileage_in: 28000,
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes: "",
+    job_number: 1003,
     created_at: new Date("2026-01-26"),
     updated_at: new Date("2026-01-26"),
   },
@@ -219,6 +223,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-23"),
     mechanic_notes:
       "All tires rotated and balanced. Front left showing early wear - recommended alignment check in 3 months.",
+    job_number: 1004,
     created_at: new Date("2026-01-22"),
     updated_at: new Date("2026-01-23"),
   },
@@ -231,6 +236,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes:
       "Old fluid very dark - good call on the service. Installing new filter now.",
+    job_number: 1005,
     created_at: new Date("2026-01-26"),
     updated_at: new Date("2026-01-27"),
   },
@@ -243,6 +249,7 @@ export const jobs: Job[] = [
     mileage_in: 8000,
     scheduled_date: new Date("2026-01-29"),
     mechanic_notes: "",
+    job_number: 1006,
     created_at: new Date("2026-01-27"),
     updated_at: new Date("2026-01-27"),
   },
@@ -255,6 +262,7 @@ export const jobs: Job[] = [
     mileage_in: 62500,
     scheduled_date: new Date("2026-01-30"),
     mechanic_notes: "",
+    job_number: 1007,
     created_at: new Date("2026-01-27"),
     updated_at: new Date("2026-01-27"),
   },
@@ -267,6 +275,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-26"),
     mechanic_notes:
       "Replaced O2 sensor. CEL cleared. Test drive complete, no issues.",
+    job_number: 1008,
     created_at: new Date("2026-01-24"),
     updated_at: new Date("2026-01-26"),
   },

@@ -101,6 +101,7 @@ export interface Database {
                     scheduled_date: string | null;
                     completed_date: string | null;
                     mechanic_notes: string | null;
+                    job_number: number;
                 };
                 Insert: {
                     id?: string;
@@ -119,6 +120,7 @@ export interface Database {
                     scheduled_date?: string | null;
                     completed_date?: string | null;
                     mechanic_notes?: string | null;
+                    job_number?: number;
                 };
                 Update: {
                     id?: string;
@@ -137,6 +139,7 @@ export interface Database {
                     scheduled_date?: string | null;
                     completed_date?: string | null;
                     mechanic_notes?: string | null;
+                    job_number?: number;
                 };
                 Relationships: [
                     {

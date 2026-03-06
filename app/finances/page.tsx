@@ -223,6 +223,9 @@ export default function FinancesPage() {
                     return (
                       <TableRow key={job.id} className="border-border">
                         <TableCell className="font-medium text-card-foreground">
+                          <span className="text-primary font-mono mr-2">
+                            #{job.job_number}
+                          </span>
                           <span className="line-clamp-1">{job.complaint}</span>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
