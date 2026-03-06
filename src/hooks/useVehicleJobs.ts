@@ -27,6 +27,7 @@ export function useVehicleJobs(vehicleId: string | null) {
                     .from("job")
                     .select("*, invoice(total_amount, status)")
                     .eq("vehicle_id", vehicleId as string)
+                    .neq("status", "CANCELLED")
                     .order("scheduled_date", { ascending: false });
 
                 if (error) {

@@ -84,7 +84,7 @@ export default function DashboardPage() {
             icon={<Car className="h-5 w-5" />}
           />
           <StatCard
-            title="Projected Pipeline"
+            title="Work In Progress"
             value={formatCurrency(projectedPipeline)}
             icon={<Banknote className="h-5 w-5" />}
           />

@@ -28,7 +28,8 @@ const statusConfig: Record<JobStatus, { label: string; className: string }> = {
   },
   WAITING_PARTS: {
     label: "Waiting",
-    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+    className:
+      "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30",
   },
   COMPLETED: {
     label: "Completed",
@@ -37,6 +38,10 @@ const statusConfig: Record<JobStatus, { label: string; className: string }> = {
   DELIVERED: {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+  },
+  CANCELLED: {
+    label: "Cancelled",
+    className: "bg-muted text-muted-foreground border-muted-foreground/30",
   },
 };
 
@@ -298,7 +303,10 @@ export default function CalendarPage() {
               return (
                 <div className="space-y-2">
                   {todayJobs.map((job) => {
-                    const jobStatus = statusConfig[job.status];
+                    const jobStatus = statusConfig[job.status] || {
+                      label: job.status || "Unknown",
+                      className: "bg-muted text-muted-foreground",
+                    };
                     return (
                       <Link key={job.id} href={`/jobs/${job.id}`}>
                         <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border border-border hover:bg-secondary/70 transition-colors cursor-pointer">
