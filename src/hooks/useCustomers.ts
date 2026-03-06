@@ -12,6 +12,7 @@ export interface CustomerWithDetails {
     model: string;
     year: number;
     reg_number: string;
+    current_mileage: number | null;
     // We nest job inside vehicle because that is how the DB is connected
     job: {
       status: string;
@@ -35,6 +36,7 @@ export function useCustomers() {
             model,
             year,
             reg_number,
+            current_mileage,
             job ( status ) 
           )
         `)
