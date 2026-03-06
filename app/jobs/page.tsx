@@ -25,14 +25,6 @@ export default function JobsPage() {
 
   const getJobsByStatus = (status: JobStatus) => {
     const filteredJobs = allJobs.filter((job) => job.status === status);
-    if (status === "DELIVERED") {
-      return [...filteredJobs]
-        .sort(
-          (a, b) =>
-            new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-        )
-        .slice(0, 5);
-    }
     if (status === "PENDING") {
       return [...filteredJobs].sort(
         (a, b) =>
@@ -40,7 +32,18 @@ export default function JobsPage() {
           new Date(b.scheduled_date).getTime(),
       );
     }
-    return filteredJobs;
+
+    // For all other statuses (IN_PROGRESS, WAITING_PARTS, COMPLETED, DELIVERED)
+    const sortedJobs = [...filteredJobs].sort(
+      (a, b) =>
+        new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+    );
+
+    if (status === "DELIVERED") {
+      return sortedJobs.slice(0, 5);
+    }
+
+    return sortedJobs;
   };
 
   if (loading) {
