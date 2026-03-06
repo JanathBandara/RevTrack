@@ -211,12 +211,19 @@ export default function JobDetailPage() {
       setIsSaving(true);
 
       // 1. Update Job Details
+      const updateData: any = {
+        mechanic_notes: mechanicNotes,
+        status: currentStatus,
+      };
+
+      // Set completed_date if moving to DELIVERED and it wasn't set before
+      if (currentStatus === "DELIVERED" && job && !job.completed_date) {
+        updateData.completed_date = new Date().toISOString();
+      }
+
       const { error: jobError } = await supabase
         .from("job")
-        .update({
-          mechanic_notes: mechanicNotes,
-          status: currentStatus,
-        })
+        .update(updateData)
         .eq("id", id);
 
       if (jobError) throw jobError;
