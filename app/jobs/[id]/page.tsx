@@ -19,6 +19,7 @@ import {
   Trash2,
   User,
   Wrench,
+  XCircle,
 } from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +35,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
@@ -87,6 +89,10 @@ const statusConfig: Record<
   DELIVERED: {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+  },
+  CANCELLED: {
+    label: "Cancelled",
+    className: "bg-destructive/20 text-destructive border-destructive/30",
   },
 };
 
@@ -294,6 +300,26 @@ export default function JobDetailPage() {
       setIsSaving(false);
     }
     return true;
+  };
+
+  const handleCancel = async () => {
+    try {
+      setIsSaving(true);
+      const { error } = await supabase
+        .from("job")
+        .update({ status: "CANCELLED" })
+        .eq("id", id);
+
+      if (error) throw error;
+
+      toast.success("Job cancelled successfully");
+      refreshJob();
+    } catch (err: any) {
+      console.error("Error cancelling job:", err);
+      toast.error(`Error: ${err.message}`);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (loading) {
@@ -576,6 +602,41 @@ export default function JobDetailPage() {
                 <Printer className="h-4 w-4" />
                 Print Invoice
               </Button>
+              {currentStatus === "PENDING" && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Cancel Job
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Are you absolutely sure?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will mark this job as cancelled. This action cannot
+                        be easily undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>No, keep it</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleCancel}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Yes, cancel job
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+
               <Button
                 size="sm"
                 onClick={handleSave}

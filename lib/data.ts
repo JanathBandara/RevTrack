@@ -5,7 +5,8 @@ export type JobStatus =
   | "IN_PROGRESS"
   | "WAITING_PARTS"
   | "COMPLETED"
-  | "DELIVERED";
+  | "DELIVERED"
+  | "CANCELLED";
 
 export type InvoiceStatus = "UNPAID" | "PAID" | "CANCELLED";
 export type PaymentMethod = "CASH" | "CARD" | "TRANSFER" | "CHECK";

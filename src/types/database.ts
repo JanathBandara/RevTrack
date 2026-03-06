@@ -94,7 +94,8 @@ export interface Database {
                         | "IN_PROGRESS"
                         | "WAITING_PARTS"
                         | "COMPLETED"
-                        | "DELIVERED";
+                        | "DELIVERED"
+                        | "CANCELLED";
                     complaint: string;
                     mileage_in: number | null;
                     scheduled_date: string | null;
@@ -111,7 +112,8 @@ export interface Database {
                         | "IN_PROGRESS"
                         | "WAITING_PARTS"
                         | "COMPLETED"
-                        | "DELIVERED";
+                        | "DELIVERED"
+                        | "CANCELLED";
                     complaint: string;
                     mileage_in?: number | null;
                     scheduled_date?: string | null;
@@ -128,7 +130,8 @@ export interface Database {
                         | "IN_PROGRESS"
                         | "WAITING_PARTS"
                         | "COMPLETED"
-                        | "DELIVERED";
+                        | "DELIVERED"
+                        | "CANCELLED";
                     complaint?: string;
                     mileage_in?: number | null;
                     scheduled_date?: string | null;
