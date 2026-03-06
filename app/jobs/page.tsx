@@ -24,7 +24,23 @@ export default function JobsPage() {
   const { jobs: allJobs, loading, error } = useAllJobs();
 
   const getJobsByStatus = (status: JobStatus) => {
-    return allJobs.filter((job) => job.status === status);
+    const filteredJobs = allJobs.filter((job) => job.status === status);
+    if (status === "DELIVERED") {
+      return [...filteredJobs]
+        .sort(
+          (a, b) =>
+            new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+        )
+        .slice(0, 5);
+    }
+    if (status === "PENDING") {
+      return [...filteredJobs].sort(
+        (a, b) =>
+          new Date(a.scheduled_date).getTime() -
+          new Date(b.scheduled_date).getTime(),
+      );
+    }
+    return filteredJobs;
   };
 
   if (loading) {
@@ -148,15 +164,17 @@ export default function JobsPage() {
         {/* List View */}
         {viewMode === "list" && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {allJobs.map((job) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                vehicle={job.vehicle as any}
-                customer={(job as any).customer}
-                variant="full"
-              />
-            ))}
+            {statusColumns
+              .flatMap((col) => getJobsByStatus(col.status))
+              .map((job) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  vehicle={job.vehicle as any}
+                  customer={(job as any).customer}
+                  variant="full"
+                />
+              ))}
           </div>
         )}
       </div>

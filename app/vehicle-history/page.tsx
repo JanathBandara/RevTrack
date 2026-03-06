@@ -180,7 +180,7 @@ export default function VehicleHistoryPage() {
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground font-medium">
-                            Current Mileage
+                            Last Recorded Mileage
                           </p>
                           <p className="font-semibold mt-1">
                             {selectedVehicle.current_mileage
@@ -276,9 +276,9 @@ export default function VehicleHistoryPage() {
                                             {job.status}
                                           </Badge>
                                         </div>
-                                        <p className="text-sm text-muted-foreground">
+                                        {/* <p className="text-sm text-muted-foreground">
                                           {job.complaint}
-                                        </p>
+                                        </p> */}
                                       </div>
                                     </div>
 

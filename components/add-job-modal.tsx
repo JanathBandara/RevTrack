@@ -179,7 +179,7 @@ export function AddJobModal() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">
-                      Current Mileage:
+                      Last Recorded Mileage:
                     </span>
                     <p className="font-semibold">
                       {selectedVehicle.current_mileage?.toLocaleString()} km
