@@ -20,6 +20,16 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
+interface WorkshopSidebarProps {
+  workshopSettings?: {
+    shop_name?: string;
+    logo_url?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+  } | null;
+}
+
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/jobs", label: "Active Jobs", icon: Wrench },
@@ -66,9 +76,11 @@ function NavLink({
 function SidebarContent({
   collapsed,
   onNavigate,
+  workshopSettings,
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
+  workshopSettings?: WorkshopSidebarProps["workshopSettings"];
 }) {
   const pathname = usePathname();
 
@@ -87,10 +99,12 @@ function SidebarContent({
         {!collapsed && (
           <div className="flex flex-col">
             <span className="font-bold text-sidebar-foreground tracking-tight">
-              RevTrack | Rev.1
+              {workshopSettings?.shop_name || "RevTrack"} | Rev.1
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
-              Tracking every rev of the business
+              {workshopSettings?.shop_name
+                ? "Workshop Management"
+                : "Tracking every rev of the business"}
             </span>
           </div>
         )}
@@ -127,16 +141,17 @@ function SidebarContent({
         >
           <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
             <span className="text-xs font-semibold text-secondary-foreground">
-              DEW
+              {(workshopSettings?.shop_name || "RevTrack").substring(0, 3)
+                .toUpperCase()}
             </span>
           </div>
           {!collapsed && (
             <div className="flex flex-col">
               <span className="text-sm font-medium text-sidebar-foreground">
-                Dayan Engineering Works
+                {workshopSettings?.shop_name || "RevTrack"}
               </span>
               <span className="text-xs text-sidebar-foreground/50">
-                Automotive Engineering
+                {workshopSettings?.email || "Workshop Management"}
               </span>
             </div>
           )}
@@ -146,7 +161,7 @@ function SidebarContent({
   );
 }
 
-export function WorkshopSidebar() {
+export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -168,7 +183,10 @@ export function WorkshopSidebar() {
           side="left"
           className="w-64 p-0 bg-sidebar border-r border-sidebar-border"
         >
-          <SidebarContent onNavigate={() => setMobileOpen(false)} />
+          <SidebarContent
+            onNavigate={() => setMobileOpen(false)}
+            workshopSettings={workshopSettings}
+          />
         </SheetContent>
       </Sheet>
 
@@ -179,7 +197,7 @@ export function WorkshopSidebar() {
           collapsed ? "w-16" : "w-64",
         )}
       >
-        <SidebarContent collapsed={collapsed} />
+        <SidebarContent collapsed={collapsed} workshopSettings={workshopSettings} />
 
         {/* Collapse Toggle */}
         <Button

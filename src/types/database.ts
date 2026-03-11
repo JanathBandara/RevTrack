@@ -223,7 +223,7 @@ export interface Database {
             };
             workshop_settings: {
                 Row: {
-                    id: string;
+                    id: number;
                     created_at: string;
                     shop_name: string;
                     address: string | null;
@@ -233,7 +233,7 @@ export interface Database {
                     tax_rate: number | null;
                 };
                 Insert: {
-                    id?: string;
+                    id?: number;
                     created_at?: string;
                     shop_name?: string;
                     address?: string | null;
@@ -243,7 +243,7 @@ export interface Database {
                     tax_rate?: number | null;
                 };
                 Update: {
-                    id?: string;
+                    id?: number;
                     created_at?: string;
                     shop_name?: string;
                     address?: string | null;
@@ -253,6 +253,32 @@ export interface Database {
                     tax_rate?: number | null;
                 };
                 Relationships: [];
+            };
+            profiles: {
+                Row: {
+                    id: string;
+                    workshop_id: number;
+                    created_at: string;
+                };
+                Insert: {
+                    id: string;
+                    workshop_id: number;
+                    created_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    workshop_id?: number;
+                    created_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "profiles_workshop_id_fkey";
+                        columns: ["workshop_id"];
+                        isOneToOne: false;
+                        referencedRelation: "workshop_settings";
+                        referencedColumns: ["id"];
+                    }
+                ];
             };
         };
         Views: {

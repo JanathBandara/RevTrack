@@ -1,32 +1,48 @@
-"use client";
-
-import { useActiveJobs } from "@/hooks/useActiveJobs"; // 1. Import our new hook
 import { Banknote, Car, Clock, Wrench } from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { StatCard } from "@/components/stat-card";
 import { PriorityQueueList } from "@/components/priority-queue-list";
 
 import { formatCurrency } from "@/lib/formatters";
-import { cn } from "@/lib/utils";
+import { createClient, getWorkshopContext } from "@/lib/supabase/server";
 
-export default function DashboardPage() {
-  // 2. Fetch Real Data
-  const { jobs, loading } = useActiveJobs();
+export const dynamic = "force-dynamic";
 
-  // 3. Calculate Stats dynamically from the REAL 'jobs' array
+export default async function DashboardPage() {
+  const supabase = await createClient();
+  const context = await getWorkshopContext();
+
+  // Fetch jobs that are NOT completed or delivered
+  const { data: rawJobs, error } = await supabase
+    .from("job")
+    .select(
+      "*, vehicle(reg_number, make, model, customer(name)), invoice(total_amount, status)",
+    )
+    .not("status", "in", '("COMPLETED","DELIVERED","CANCELLED")')
+    .order("scheduled_date", { ascending: true });
+
+  if (error) {
+    console.error("Error fetching jobs:", error);
+  }
+
+  // Map data to flatten customer for compatibility
+  const jobs = (rawJobs || []).map((job: any) => ({
+    ...job,
+    customer: job.vehicle?.customer,
+  }));
+
+  // Calculate Stats dynamically from the REAL 'jobs' array
   const todayString = new Date().toISOString().split("T")[0]; // Get "YYYY-MM-DD"
 
   // A. Today's Appointments (Scheduled for today)
-  const todaysAppointmentsCount =
-    jobs.filter((job) =>
-      job.scheduled_date && job.scheduled_date.split("T")[0] === todayString
-    ).length;
+  const todaysAppointmentsCount = jobs.filter((job) =>
+    job.scheduled_date && job.scheduled_date.split("T")[0] === todayString
+  ).length;
 
   // B. Ongoing Repairs (Scheduled before today)
-  const ongoingRepairsCount =
-    jobs.filter((job) =>
-      job.scheduled_date && job.scheduled_date.split("T")[0] < todayString
-    ).length;
+  const ongoingRepairsCount = jobs.filter((job) =>
+    job.scheduled_date && job.scheduled_date.split("T")[0] < todayString
+  ).length;
 
   // C. Active Jobs
   const activeJobsCount = jobs.length;
@@ -40,20 +56,8 @@ export default function DashboardPage() {
     return sum;
   }, 0);
 
-  if (loading) {
-    return (
-      <WorkshopLayout>
-        <div className="flex items-center justify-center h-screen">
-          <p className="text-muted-foreground animate-pulse">
-            Loading Workshop Data...
-          </p>
-        </div>
-      </WorkshopLayout>
-    );
-  }
-
   return (
-    <WorkshopLayout>
+    <WorkshopLayout workshopSettings={context?.settings}>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-1">
