@@ -68,40 +68,45 @@ function PriorityJobCard({ job }: { job: any }) {
                     <Clock className="h-5 w-5" />
                 </div>
 
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-1">
-                        <span className="font-mono font-bold text-sm bg-primary/10 text-primary px-1.5 py-0.5 rounded">
-                            {job.vehicle?.reg_number}
-                        </span>
-                        <span className="text-muted-foreground text-[10px] font-mono">
-                            #{job.job_number}
-                        </span>
+                <div className="flex flex-col sm:flex-row sm:items-center flex-1 min-w-0 gap-3 sm:gap-4">
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                            <span className="font-mono font-bold text-sm bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                                {job.vehicle?.reg_number}
+                            </span>
+                            <span className="text-muted-foreground text-[11px] font-mono font-medium">
+                                #{job.job_number}
+                            </span>
+                        </div>
+                        <p className="text-sm font-medium text-card-foreground truncate">
+                            {job.complaint}
+                        </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
                         <Badge
                             variant="outline"
-                            className={cn("text-[10px]", status.className)}
+                            className={cn(
+                                "text-[10px] sm:text-xs py-0 sm:py-0.5 px-2 h-5 sm:h-6 font-medium",
+                                status.className,
+                            )}
                         >
                             {status.label}
                         </Badge>
+                        <div
+                            className={cn(
+                                "flex items-center gap-1 text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded h-5 sm:h-6",
+                                isOverdue
+                                    ? "bg-destructive/10 text-destructive"
+                                    : "bg-chart-3/10 text-chart-3",
+                            )}
+                        >
+                            <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            {dueText}
+                        </div>
                     </div>
-                    <p className="text-sm font-medium text-card-foreground truncate">
-                        {job.complaint}
-                    </p>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                    <div
-                        className={cn(
-                            "flex items-center gap-1 text-xs font-medium px-2 py-1 rounded",
-                            isOverdue
-                                ? "bg-destructive/10 text-destructive"
-                                : "bg-chart-3/10 text-chart-3",
-                        )}
-                    >
-                        <Calendar className="h-3 w-3" />
-                        {dueText}
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                </div>
+                <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
             </div>
         </Link>
     );

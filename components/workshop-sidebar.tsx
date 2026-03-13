@@ -18,7 +18,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 interface WorkshopSidebarProps {
   workshopSettings?: {
@@ -183,6 +190,12 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
           side="left"
           className="w-64 p-0 bg-sidebar border-r border-sidebar-border"
         >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigation Menu</SheetTitle>
+            <SheetDescription>
+              Workshop management navigation links
+            </SheetDescription>
+          </SheetHeader>
           <SidebarContent
             onNavigate={() => setMobileOpen(false)}
             workshopSettings={workshopSettings}
