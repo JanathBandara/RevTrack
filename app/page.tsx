@@ -1,38 +1,63 @@
-"use client";
+import { Banknote, Car, Clock, Wrench } from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { StatCard } from "@/components/stat-card";
+import { PriorityQueueList } from "@/components/priority-queue-list";
 
-import { useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Clock, DollarSign, Car, Wrench } from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { StatCard } from "@/components/stat-card"
-import { UrgentJobsList } from "@/components/urgent-jobs-list"
-import { getTodaysJobs, getPendingRevenue, getActiveVehiclesCount, jobs } from "@/lib/data"
+import { formatCurrency } from "@/lib/formatters";
+import { createClient, getWorkshopContext } from "@/lib/supabase/server";
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
+export const dynamic = "force-dynamic";
 
-export default function DashboardPage() {
-  const todaysJobsCount = getTodaysJobs().length
-  const pendingRevenue = getPendingRevenue()
-  const activeVehicles = getActiveVehiclesCount()
-  const activeJobsCount = jobs.filter((j) => j.status !== "COMPLETED").length
+export default async function DashboardPage() {
+  const supabase = await createClient();
+  const context = await getWorkshopContext();
 
-  useEffect(() => {
-    console.log("Testing Supabase connection...");
-    supabase.from('customer').select('*').then(({ data, error }) => {
-      if (error) console.error('Supabase Error:', error);
-      else console.log('Supabase Connected! Customers:', data);
-    });
-  }, []);
+  // Fetch jobs that are NOT completed or delivered
+  const { data: rawJobs, error } = await supabase
+    .from("job")
+    .select(
+      "*, vehicle(reg_number, make, model, customer(name)), invoice(total_amount, status)",
+    )
+    .not("status", "in", '("COMPLETED","DELIVERED","CANCELLED")')
+    .order("scheduled_date", { ascending: true });
+
+  if (error) {
+    console.error("Error fetching jobs:", error);
+  }
+
+  // Map data to flatten customer for compatibility
+  const jobs = (rawJobs || []).map((job: any) => ({
+    ...job,
+    customer: job.vehicle?.customer,
+  }));
+
+  // Calculate Stats dynamically from the REAL 'jobs' array
+  const todayString = new Date().toISOString().split("T")[0]; // Get "YYYY-MM-DD"
+
+  // A. Today's Appointments (Scheduled for today)
+  const todaysAppointmentsCount = jobs.filter((job) =>
+    job.scheduled_date && job.scheduled_date.split("T")[0] === todayString
+  ).length;
+
+  // B. Ongoing Repairs (Scheduled before today)
+  const ongoingRepairsCount = jobs.filter((job) =>
+    job.scheduled_date && job.scheduled_date.split("T")[0] < todayString
+  ).length;
+
+  // C. Active Jobs
+  const activeJobsCount = jobs.length;
+
+  // D. Projected Pipeline (UNPAID invoices)
+  const projectedPipeline = jobs.reduce((sum, job) => {
+    const inv = job.invoice?.[0];
+    if (inv && inv.status === "UNPAID") {
+      return sum + (inv.total_amount || 0);
+    }
+    return sum;
+  }, 0);
 
   return (
-    <WorkshopLayout>
+    <WorkshopLayout workshopSettings={context?.settings}>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-1">
@@ -40,37 +65,38 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="text-sm text-muted-foreground">
-            Welcome back. Here&apos;s what&apos;s happening in your workshop today.
+            Welcome back. Here&apos;s what&apos;s happening in your workshop
+            today.
           </p>
         </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="Jobs Due Today"
-            value={todaysJobsCount}
+            title="Today's Appointments"
+            value={todaysAppointmentsCount}
             icon={<Clock className="h-5 w-5" />}
           />
           <StatCard
-            title="Pending Revenue"
-            value={formatCurrency(pendingRevenue)}
-            icon={<DollarSign className="h-5 w-5" />}
-          />
-          <StatCard
-            title="Active Vehicles"
-            value={activeVehicles}
-            icon={<Car className="h-5 w-5" />}
+            title="Ongoing Repairs"
+            value={ongoingRepairsCount}
+            icon={<Wrench className="h-5 w-5" />}
           />
           <StatCard
             title="Active Jobs"
             value={activeJobsCount}
-            icon={<Wrench className="h-5 w-5" />}
+            icon={<Car className="h-5 w-5" />}
+          />
+          <StatCard
+            title="Work In Progress"
+            value={formatCurrency(projectedPipeline)}
+            icon={<Banknote className="h-5 w-5" />}
           />
         </div>
 
-        {/* Urgent Jobs */}
-        <UrgentJobsList />
+        {/* Priority Queue (Longest in Shop) */}
+        <PriorityQueueList jobs={jobs} />
       </div>
     </WorkshopLayout>
-  )
+  );
 }

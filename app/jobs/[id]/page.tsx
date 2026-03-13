@@ -1,59 +1,70 @@
-"use client"
+"use client";
 
-import { notFound, useParams } from "next/navigation"
-import Link from "next/link"
-import { useState, useRef, useEffect } from "react"
+import { notFound, useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Car,
-  User,
-  Phone,
-  Mail,
-  MapPin,
   Clock,
   FileText,
-  Wrench,
-  Receipt,
-  Plus,
-  Trash2,
-  Printer,
-  Save,
   Gauge,
-} from "lucide-react"
-import { WorkshopLayout } from "@/components/workshop-layout"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Printer,
+  Receipt,
+  Save,
+  Trash2,
+  User,
+  Wrench,
+  XCircle,
+} from "lucide-react";
+import { WorkshopLayout } from "@/components/workshop-layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
-  TableFooter,
-} from "@/components/ui/table"
-import { cn } from "@/lib/utils"
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
+import { useJobDetail } from "@/hooks/useJobDetail";
 import {
-  getJobById,
-  getVehicleById,
-  getCustomerByVehicleId,
-  getInvoiceByJobId,
-  getInvoiceItemsByInvoiceId,
   type InvoiceItem,
-  type JobStatus,
   type InvoiceItemType,
-} from "@/lib/data"
+  type InvoiceStatus,
+  type JobStatus,
+} from "@/lib/data";
 
 const statusConfig: Record<
   JobStatus,
@@ -69,7 +80,7 @@ const statusConfig: Record<
   },
   WAITING_PARTS: {
     label: "Waiting Parts",
-    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+    className: "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/30",
   },
   COMPLETED: {
     label: "Completed",
@@ -79,110 +90,315 @@ const statusConfig: Record<
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
   },
-}
+  CANCELLED: {
+    label: "Cancelled",
+    className: "bg-slate-200 text-slate-700 border-slate-300",
+  },
+};
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(amount)
-}
+import { formatCurrency } from "@/lib/formatters";
 
-function formatDate(date: Date): string {
+function formatDate(dateValue: string | Date | null | undefined): string {
+  if (!dateValue) return "Not Scheduled"; // Catch null or undefined
+
+  const date = new Date(dateValue);
+
+  // Catch invalid date strings
+  if (isNaN(date.getTime())) return "Invalid Date";
+
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(date)
+  }).format(date);
 }
-
 export default function JobDetailPage() {
-  const params = useParams()
-  const id = params.id as string
+  const params = useParams();
+  const router = useRouter();
+  const id = params.id as string;
 
-  const job = getJobById(id)
-  const printRef = useRef<HTMLDivElement>(null)
+  const { job, loading, error, refreshJob } = useJobDetail(id);
+  const printRef = useRef<HTMLDivElement>(null);
 
   // Editable state
-  const [mechanicNotes, setMechanicNotes] = useState("")
-  const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([])
-  const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING")
+  const [mechanicNotes, setMechanicNotes] = useState("");
+  const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
+  const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
+  const [invoiceStatus, setInvoiceStatus] = useState<InvoiceStatus>("UNPAID");
+  const [isSaving, setIsSaving] = useState(false);
+  const [showDeliveryConfirm, setShowDeliveryConfirm] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [pendingJobStatus, setPendingJobStatus] = useState<JobStatus | null>(
+    null,
+  );
+
+  // Track if changes have been made
+  const hasUnsavedChanges = useMemo(() => {
+    if (!job) return false;
+
+    const notesChanged = mechanicNotes !== (job.mechanic_notes || "");
+    const statusChanged = currentStatus !== job.status;
+
+    let invItemsChanged = false;
+    const originalInvItems = (job.invoice && job.invoice[0]?.invoice_items) ||
+      [];
+    const originalInvStatus = (job.invoice && job.invoice[0]?.status) ||
+      "UNPAID";
+
+    const invStatusChanged = invoiceStatus !== originalInvStatus;
+
+    if (invoiceItemsList.length !== originalInvItems.length) {
+      invItemsChanged = true;
+    } else {
+      for (let i = 0; i < invoiceItemsList.length; i++) {
+        const current = invoiceItemsList[i];
+        const original = originalInvItems[i];
+        if (
+          current.description !== original.description ||
+          current.quantity !== original.quantity ||
+          current.unit_price !== original.unit_price ||
+          current.type !== original.type
+        ) {
+          invItemsChanged = true;
+          break;
+        }
+      }
+    }
+
+    return notesChanged || statusChanged || invItemsChanged || invStatusChanged;
+  }, [
+    job,
+    mechanicNotes,
+    currentStatus,
+    invoiceItemsList,
+    invoiceStatus,
+  ]);
+
+  // Browser-level navigation block
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Load initial data
   useEffect(() => {
     if (job) {
-      setMechanicNotes(job.mechanic_notes)
-      setCurrentStatus(job.status)
-      const invoice = getInvoiceByJobId(job.id)
-      if (invoice) {
-        const items = getInvoiceItemsByInvoiceId(invoice.id)
-        setInvoiceItemsList(items)
+      setMechanicNotes(job.mechanic_notes || "");
+      setCurrentStatus(job.status);
+
+      // Map the nested invoice_items from Supabase!
+      // Supabase returns 'invoice' as an array, so we grab the first one [0]
+      if (job.invoice && job.invoice.length > 0) {
+        setInvoiceItemsList(job.invoice[0].invoice_items || []);
+        setInvoiceStatus(job.invoice[0].status);
+      } else {
+        setInvoiceItemsList([]);
+        setInvoiceStatus("UNPAID");
       }
     }
-  }, [job])
+  }, [job]);
 
-  if (!job) {
-    notFound()
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+
+      // 1. Update Job Details
+      const updateData: any = {
+        mechanic_notes: mechanicNotes,
+        status: currentStatus,
+      };
+
+      // Set completed_date if moving to DELIVERED and it wasn't set before
+      if (currentStatus === "DELIVERED" && job && !job.completed_date) {
+        updateData.completed_date = new Date().toISOString();
+      }
+
+      const { error: jobError } = await supabase
+        .from("job")
+        .update(updateData)
+        .eq("id", id);
+
+      if (jobError) throw jobError;
+
+      // 2. Ensure Invoice Exists
+      let invoiceId = "";
+      // Check if job already has an invoice
+      const { data: existingInvoices, error: fetchInvoiceError } =
+        await supabase
+          .from("invoice")
+          .select("id")
+          .eq("job_id", id);
+
+      if (fetchInvoiceError) throw fetchInvoiceError;
+
+      if (existingInvoices && existingInvoices.length > 0) {
+        invoiceId = existingInvoices[0].id;
+      } else {
+        // Create new invoice
+        const { data: newInvoice, error: createInvoiceError } = await supabase
+          .from("invoice")
+          .insert({
+            job_id: id,
+            status: invoiceStatus,
+            total_amount: 0,
+          })
+          .select()
+          .single();
+
+        if (createInvoiceError) throw createInvoiceError;
+        invoiceId = newInvoice.id;
+      }
+
+      // 3. The "Wipe and Replace" Sync for Invoice Items
+      // Delete existing items
+      const { error: deleteError } = await supabase
+        .from("invoice_items")
+        .delete()
+        .eq("invoice_id", invoiceId);
+
+      if (deleteError) throw deleteError;
+
+      // Insert new items
+      if (invoiceItemsList.length > 0) {
+        const itemsToInsert = invoiceItemsList.map((item) => {
+          // Strip ID to let Supabase generate fresh UUIDs
+          const { id: _oldId, ...rest } = item;
+          return {
+            ...rest,
+            invoice_id: invoiceId,
+            type: item.type, // types now match
+          };
+        });
+
+        const { error: insertError } = await supabase
+          .from("invoice_items")
+          .insert(itemsToInsert as any);
+
+        if (insertError) throw insertError;
+      }
+
+      // 4. Update Invoice Total
+      const totalAmount = calculateTotal();
+      const { error: updateTotalError } = await supabase
+        .from("invoice")
+        .update({
+          total_amount: totalAmount,
+          status: invoiceStatus,
+        })
+        .eq("id", invoiceId);
+
+      if (updateTotalError) throw updateTotalError;
+
+      toast.success("Changes saved successfully!");
+      refreshJob(); // Reload data to ensure sync
+    } catch (err: any) {
+      console.error("Error saving job:", err);
+      toast.error(`Error saving: ${err.message}`);
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+    return true;
+  };
+
+  const handleCancel = async () => {
+    try {
+      setIsSaving(true);
+      const { error } = await supabase
+        .from("job")
+        .update({ status: "CANCELLED" })
+        .eq("id", id);
+
+      if (error) throw error;
+
+      toast.success("Job cancelled successfully");
+      refreshJob();
+    } catch (err: any) {
+      console.error("Error cancelling job:", err);
+      toast.error(`Error: ${err.message}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center">
+          Loading Job Details...
+        </div>
+      </WorkshopLayout>
+    );
   }
 
-  const vehicle = getVehicleById(job.vehicle_id)
-  const customer = vehicle ? getCustomerByVehicleId(job.vehicle_id) : undefined
-  const invoice = getInvoiceByJobId(job.id)
-  const status = statusConfig[currentStatus]
+  if (error || !job) {
+    return (
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center text-red-500">
+          Error loading job: {error || "Job not found"}
+        </div>
+      </WorkshopLayout>
+    );
+  }
+
+  const vehicle = job.vehicle;
+  const customer = vehicle?.customer;
+  const status = statusConfig[currentStatus];
 
   const calculateTotal = () =>
-    invoiceItemsList.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    invoiceItemsList.reduce(
+      (sum, item) => sum + item.quantity * item.unit_price,
+      0,
+    );
 
   const partsTotal = invoiceItemsList
-    .filter((item) => item.type === "PARTS")
-    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    .filter((item) => item.type === "PART")
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const laborTotal = invoiceItemsList
     .filter((item) => item.type === "LABOR")
-    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   const addInvoiceItem = () => {
+    // For now, we only update local state for invoice items as per instructions
     const newItem: InvoiceItem = {
       id: `item-new-${Date.now()}`,
-      invoice_id: invoice?.id || "",
+      invoice_id: job.invoice?.[0]?.id || "", // Fallback if no invoice exists yet
       description: "",
       quantity: 1,
       unit_price: 0,
       type: "LABOR",
-    }
-    setInvoiceItemsList([...invoiceItemsList, newItem])
-  }
+    };
+    setInvoiceItemsList([...invoiceItemsList, newItem]);
+  };
 
   const updateInvoiceItem = (
     id: string,
     field: keyof InvoiceItem,
-    value: string | number
+    value: string | number,
   ) => {
     setInvoiceItemsList(
       invoiceItemsList.map((item) =>
         item.id === id ? { ...item, [field]: value } : item
-      )
-    )
-  }
+      ),
+    );
+  };
 
   const removeInvoiceItem = (id: string) => {
-    setInvoiceItemsList(invoiceItemsList.filter((item) => item.id !== id))
-  }
+    setInvoiceItemsList(invoiceItemsList.filter((item) => item.id !== id));
+  };
 
   const handlePrint = () => {
-    window.print()
-  }
-
-  const handleSave = () => {
-    // In a real app, this would save to the database
-    console.log("Saving:", {
-      mechanicNotes,
-      invoiceItemsList,
-      currentStatus,
-    })
-    alert("Changes saved successfully!")
-  }
+    window.print();
+  };
 
   return (
     <WorkshopLayout>
@@ -239,7 +455,9 @@ export default function JobDetailPage() {
                   <td className="py-2">{item.description}</td>
                   <td className="text-center py-2">{item.type}</td>
                   <td className="text-center py-2">{item.quantity}</td>
-                  <td className="text-right py-2">{formatCurrency(item.unit_price)}</td>
+                  <td className="text-right py-2">
+                    {formatCurrency(item.unit_price)}
+                  </td>
                   <td className="text-right py-2">
                     {formatCurrency(item.quantity * item.unit_price)}
                   </td>
@@ -251,19 +469,25 @@ export default function JobDetailPage() {
                 <td colSpan={4} className="text-right py-2">
                   Parts Subtotal:
                 </td>
-                <td className="text-right py-2">{formatCurrency(partsTotal)}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(partsTotal)}
+                </td>
               </tr>
               <tr>
                 <td colSpan={4} className="text-right py-2">
                   Labor Subtotal:
                 </td>
-                <td className="text-right py-2">{formatCurrency(laborTotal)}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(laborTotal)}
+                </td>
               </tr>
               <tr className="border-t-2 border-black font-bold">
                 <td colSpan={4} className="text-right py-2">
                   Total:
                 </td>
-                <td className="text-right py-2">{formatCurrency(calculateTotal())}</td>
+                <td className="text-right py-2">
+                  {formatCurrency(calculateTotal())}
+                </td>
               </tr>
             </tfoot>
           </table>
@@ -279,20 +503,33 @@ export default function JobDetailPage() {
       <div className="space-y-6 print:hidden">
         {/* Header */}
         <div className="flex flex-col gap-4">
-          <Button variant="ghost" size="sm" asChild className="w-fit -ml-2">
-            <Link href="/jobs" className="text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Jobs
-            </Link>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              if (hasUnsavedChanges) {
+                e.preventDefault();
+                setShowExitConfirm(true);
+              } else {
+                router.push("/jobs");
+              }
+            }}
+            className="w-fit -ml-2 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Jobs
           </Button>
 
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
-                  Job #{job.id.split("-")[1]}
+                  Job #{job.job_number}
                 </h1>
-                <Badge variant="outline" className={cn("text-xs", status.className)}>
+                <Badge
+                  variant="outline"
+                  className={cn("text-xs", status.className)}
+                >
                   {status.label}
                 </Badge>
               </div>
@@ -309,7 +546,15 @@ export default function JobDetailPage() {
             <div className="flex flex-wrap gap-2">
               <Select
                 value={currentStatus}
-                onValueChange={(val) => setCurrentStatus(val as JobStatus)}
+                onValueChange={(val) => {
+                  const newStatus = val as JobStatus;
+                  if (newStatus === "DELIVERED" && invoiceStatus !== "PAID") {
+                    setPendingJobStatus(newStatus);
+                    setShowDeliveryConfirm(true);
+                  } else {
+                    setCurrentStatus(newStatus);
+                  }
+                }}
               >
                 <SelectTrigger className="w-[160px] bg-input border-border">
                   <SelectValue />
@@ -322,6 +567,39 @@ export default function JobDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              {/* Invoice Status Selection */}
+              <Select
+                value={invoiceStatus}
+                onValueChange={(val) => {
+                  const newStatus = val as InvoiceStatus;
+                  const incompleteStatuses: JobStatus[] = [
+                    "PENDING",
+                    "IN_PROGRESS",
+                    "WAITING_PARTS",
+                  ];
+                  if (
+                    newStatus === "PAID" &&
+                    incompleteStatuses.includes(currentStatus)
+                  ) {
+                    toast.error(
+                      "Cannot set invoice to Paid for an incomplete job. Please complete or deliver the job first.",
+                    );
+                    return;
+                  }
+                  setInvoiceStatus(newStatus);
+                }}
+              >
+                <SelectTrigger className="w-[140px] bg-input border-border text-xs">
+                  <SelectValue placeholder="Invoice Status" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border-border">
+                  <SelectItem value="UNPAID">Unpaid</SelectItem>
+                  <SelectItem value="PAID">Paid</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+
               <Button
                 variant="outline"
                 size="sm"
@@ -331,13 +609,60 @@ export default function JobDetailPage() {
                 <Printer className="h-4 w-4" />
                 Print Invoice
               </Button>
+              {currentStatus === "PENDING" && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Cancel Job
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Are you absolutely sure?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will mark this job as cancelled. This action cannot
+                        be easily undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>No, keep it</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleCancel}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Yes, cancel job
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+
               <Button
                 size="sm"
                 onClick={handleSave}
-                className="bg-primary text-primary-foreground gap-2"
+                disabled={isSaving}
+                className="bg-primary text-primary-foreground gap-2 min-w-[120px]"
               >
-                <Save className="h-4 w-4" />
-                Save Changes
+                {isSaving
+                  ? (
+                    <>
+                      <Clock className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  )
+                  : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Save Changes
+                    </>
+                  )}
               </Button>
             </div>
           </div>
@@ -426,96 +751,108 @@ export default function JobDetailPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {invoiceItemsList.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={6}
-                            className="text-center text-muted-foreground py-8"
-                          >
-                            No items added yet. Click "Add Item" to start.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        invoiceItemsList.map((item) => (
-                          <TableRow key={item.id} className="border-border">
-                            <TableCell>
-                              <Input
-                                value={item.description}
-                                onChange={(e) =>
-                                  updateInvoiceItem(item.id, "description", e.target.value)
-                                }
-                                placeholder="Item description"
-                                className="bg-input border-border h-8 text-sm"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Select
-                                value={item.type}
-                                onValueChange={(val) =>
-                                  updateInvoiceItem(item.id, "type", val as InvoiceItemType)
-                                }
-                              >
-                                <SelectTrigger className="bg-input border-border h-8 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="bg-popover border-border">
-                                  <SelectItem value="PARTS">Parts</SelectItem>
-                                  <SelectItem value="LABOR">Labor</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={item.quantity}
-                                onChange={(e) =>
-                                  updateInvoiceItem(
-                                    item.id,
-                                    "quantity",
-                                    Number.parseInt(e.target.value) || 1
-                                  )
-                                }
-                                className="bg-input border-border h-8 text-sm text-center"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={item.unit_price}
-                                onChange={(e) =>
-                                  updateInvoiceItem(
-                                    item.id,
-                                    "unit_price",
-                                    Number.parseFloat(e.target.value) || 0
-                                  )
-                                }
-                                className="bg-input border-border h-8 text-sm text-right"
-                              />
-                            </TableCell>
-                            <TableCell className="text-right font-medium text-card-foreground">
-                              {formatCurrency(item.quantity * item.unit_price)}
-                            </TableCell>
-                            <TableCell>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => removeInvoiceItem(item.id)}
-                                className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                      {invoiceItemsList.length === 0
+                        ? (
+                          <TableRow>
+                            <TableCell
+                              colSpan={6}
+                              className="text-center text-muted-foreground py-8"
+                            >
+                              No items added yet. Click "Add Item" to start.
                             </TableCell>
                           </TableRow>
-                        ))
-                      )}
+                        )
+                        : (
+                          invoiceItemsList.map((item) => (
+                            <TableRow key={item.id} className="border-border">
+                              <TableCell>
+                                <Input
+                                  value={item.description}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "description",
+                                      e.target.value,
+                                    )}
+                                  placeholder="Item description"
+                                  className="bg-input border-border h-8 text-sm"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Select
+                                  value={item.type}
+                                  onValueChange={(val) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "type",
+                                      val as InvoiceItemType,
+                                    )}
+                                >
+                                  <SelectTrigger className="bg-input border-border h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent className="bg-popover border-border">
+                                    <SelectItem value="PART">Part</SelectItem>
+                                    <SelectItem value="LABOR">Labor</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={item.quantity}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "quantity",
+                                      Number.parseInt(e.target.value) || 1,
+                                    )}
+                                  className="bg-input border-border h-8 text-sm text-center"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.unit_price}
+                                  onChange={(e) =>
+                                    updateInvoiceItem(
+                                      item.id,
+                                      "unit_price",
+                                      Number.parseFloat(e.target.value) || 0,
+                                    )}
+                                  className="bg-input border-border h-8 text-sm text-right"
+                                />
+                              </TableCell>
+                              <TableCell className="text-right font-medium text-card-foreground">
+                                {formatCurrency(
+                                  item.quantity * item.unit_price,
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() =>
+                                    removeInvoiceItem(item.id)}
+                                  className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
                     </TableBody>
                     {invoiceItemsList.length > 0 && (
                       <TableFooter className="bg-muted/20">
                         <TableRow className="border-border">
-                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                          <TableCell
+                            colSpan={4}
+                            className="text-right text-muted-foreground"
+                          >
                             Parts Subtotal
                           </TableCell>
                           <TableCell className="text-right font-medium text-card-foreground">
@@ -524,7 +861,10 @@ export default function JobDetailPage() {
                           <TableCell />
                         </TableRow>
                         <TableRow className="border-border">
-                          <TableCell colSpan={4} className="text-right text-muted-foreground">
+                          <TableCell
+                            colSpan={4}
+                            className="text-right text-muted-foreground"
+                          >
                             Labor Subtotal
                           </TableCell>
                           <TableCell className="text-right font-medium text-card-foreground">
@@ -565,21 +905,29 @@ export default function JobDetailPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <p className="font-semibold text-card-foreground">{customer.name}</p>
+                    <p className="font-semibold text-card-foreground">
+                      {customer.name}
+                    </p>
                   </div>
                   <Separator className="bg-border" />
                   <div className="space-y-3">
                     <div className="flex items-center gap-3 text-sm">
                       <Mail className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">{customer.email}</span>
+                      <span className="text-muted-foreground">
+                        {customer.email}
+                      </span>
                     </div>
                     <div className="flex items-center gap-3 text-sm">
                       <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">{customer.phone}</span>
+                      <span className="text-muted-foreground">
+                        {customer.phone}
+                      </span>
                     </div>
                     <div className="flex items-start gap-3 text-sm">
                       <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                      <span className="text-muted-foreground">{customer.address}</span>
+                      <span className="text-muted-foreground">
+                        {customer.address}
+                      </span>
                     </div>
                   </div>
                 </CardContent>
@@ -627,6 +975,99 @@ export default function JobDetailPage() {
           </div>
         </div>
       </div>
+      <AlertDialog open={showExitConfirm} onOpenChange={setShowExitConfirm}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">
+              Unsaved Changes
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              You have unsaved changes. Do you want to save them before leaving?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex flex-col sm:flex-row gap-2">
+            <AlertDialogCancel
+              className="border-border text-foreground hover:bg-secondary m-0"
+              onClick={() => setShowExitConfirm(false)}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 flex-1 sm:justify-end">
+              <Button
+                variant="outline"
+                className="border-border text-foreground hover:bg-secondary h-9 rounded-md px-3"
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  router.push("/jobs");
+                }}
+              >
+                Discard
+              </Button>
+              <Button
+                className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3"
+                onClick={async () => {
+                  const success = await handleSave();
+                  if (success) {
+                    setShowExitConfirm(false);
+                    router.push("/jobs");
+                  }
+                }}
+              >
+                Save & Exit
+              </Button>
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={showDeliveryConfirm}
+        onOpenChange={setShowDeliveryConfirm}
+      >
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">
+              Mark as Paid?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              This job is being marked as **Delivered** but the invoice is
+              currently **Unpaid**. Would you like to set the payment status to
+              **Paid** as well?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="border-border text-foreground hover:bg-secondary"
+              onClick={() => setShowDeliveryConfirm(false)}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <div className="flex flex-col-reverse sm:flex-row flex-1 sm:justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-border text-foreground hover:bg-secondary h-9 rounded-md px-3"
+                onClick={() => {
+                  if (pendingJobStatus) setCurrentStatus(pendingJobStatus);
+                  setShowDeliveryConfirm(false);
+                }}
+              >
+                Keep Unpaid
+              </Button>
+              <AlertDialogAction
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={() => {
+                  setInvoiceStatus("PAID");
+                  if (pendingJobStatus) setCurrentStatus(pendingJobStatus);
+                  setShowDeliveryConfirm(false);
+                }}
+              >
+                Set as Paid
+              </AlertDialogAction>
+            </div>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </WorkshopLayout>
-  )
+  );
 }

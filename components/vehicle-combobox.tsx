@@ -1,8 +1,8 @@
-"use client"
+"use client";
 
-import React, { useState } from "react"
-import { Check, ChevronsUpDown, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import React, { useState } from "react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -10,20 +10,20 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
+} from "@/components/ui/command";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
-import { Vehicle, searchVehicles, getCustomerById } from "@/lib/data"
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 interface VehicleComboboxProps {
-  value: string
-  onSelect: (vehicleId: string) => void
-  onNewVehicle?: () => void
-  placeholder?: string
+  value: string;
+  onSelect: (vehicleId: string) => void;
+  onNewVehicle?: () => void;
+  placeholder?: string;
+  vehicles: any[]; // Accept vehicles from parent
 }
 
 export function VehicleCombobox({
@@ -31,21 +31,27 @@ export function VehicleCombobox({
   onSelect,
   onNewVehicle,
   placeholder = "Search vehicles by reg number...",
+  vehicles,
 }: VehicleComboboxProps) {
-  const [open, setOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const allVehicles = searchVehicles(searchQuery)
-  const selectedVehicle = allVehicles.find((v) => v.id === value)
-  const selectedCustomer = selectedVehicle
-    ? getCustomerById(selectedVehicle.customer_id)
-    : null
+  const filteredVehicles = searchQuery
+    ? vehicles.filter((v) =>
+      v.reg_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.make.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (v.customer?.name || "").toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    : vehicles;
+
+  const selectedVehicle = vehicles.find((v) => v.id === value);
 
   const handleSelect = (vehicleId: string) => {
-    onSelect(vehicleId)
-    setOpen(false)
-    setSearchQuery("")
-  }
+    onSelect(vehicleId);
+    setOpen(false);
+    setSearchQuery("");
+  };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -54,27 +60,28 @@ export function VehicleCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between bg-transparent"
+          className="w-full justify-between bg-transparent h-auto py-2"
         >
-          {selectedVehicle ? (
-            <span className="flex flex-col items-start gap-0.5">
-              <span className="font-semibold">
-                {selectedVehicle.reg_number}
+          {selectedVehicle
+            ? (
+              <span className="flex flex-col items-start text-left">
+                <span className="font-semibold uppercase">
+                  {selectedVehicle.reg_number} -{" "}
+                  {selectedVehicle.customer?.name || "No Owner"}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {selectedVehicle.make} {selectedVehicle.model}
+                </span>
               </span>
-              <span className="text-xs text-muted-foreground">
-                {selectedVehicle.make} {selectedVehicle.model}
-              </span>
-            </span>
-          ) : (
-            <span className="text-muted-foreground">{placeholder}</span>
-          )}
+            )
+            : <span className="text-muted-foreground">{placeholder}</span>}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-full p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder="Search by reg number, make, or model..."
+            placeholder="Search by reg number, make, model, or owner..."
             value={searchQuery}
             onValueChange={setSearchQuery}
           />
@@ -97,32 +104,31 @@ export function VehicleCombobox({
               </div>
             </CommandEmpty>
             <CommandGroup>
-              {allVehicles.map((vehicle) => {
-                const customer = getCustomerById(vehicle.customer_id)
-                return (
-                  <CommandItem
-                    key={vehicle.id}
-                    value={vehicle.id}
-                    onSelect={() => handleSelect(vehicle.id)}
-                  >
-                    <Check
-                      className={cn(
-                        "mr-2 h-4 w-4",
-                        value === vehicle.id ? "opacity-100" : "opacity-0"
-                      )}
-                    />
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-semibold">{vehicle.reg_number}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {vehicle.make} {vehicle.model} ({vehicle.year})
-                        {customer && ` • ${customer.name}`}
-                      </span>
-                    </div>
-                  </CommandItem>
-                )
-              })}
+              {filteredVehicles.map((vehicle) => (
+                <CommandItem
+                  key={vehicle.id}
+                  value={vehicle.id}
+                  onSelect={() => handleSelect(vehicle.id)}
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      value === vehicle.id ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-semibold uppercase">
+                      {vehicle.reg_number} -{" "}
+                      {vehicle.customer?.name || "No Owner"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {vehicle.make} {vehicle.model}
+                    </span>
+                  </div>
+                </CommandItem>
+              ))}
             </CommandGroup>
-            {onNewVehicle && allVehicles.length === 0 && searchQuery && (
+            {onNewVehicle && filteredVehicles.length === 0 && searchQuery && (
               <CommandGroup>
                 <CommandItem
                   onSelect={onNewVehicle}
@@ -139,5 +145,5 @@ export function VehicleCombobox({
         </Command>
       </PopoverContent>
     </Popover>
-  )
+  );
 }

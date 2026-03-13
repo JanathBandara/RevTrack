@@ -1,118 +1,128 @@
-"use client"
+"use client";
 
-import React from "react"
-import { useState } from "react"
-import { Plus, Car, FileText, Phone, ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import React, { useEffect, useState } from "react";
+import { Car, FileText, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { VehicleCombobox } from "@/components/vehicle-combobox"
-import {
-  vehicles,
-  getVehicleById,
-  getCustomerById,
-  customers,
-} from "@/lib/data"
-
-type FormMode = "vehicle-select" | "new-vehicle"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { VehicleCombobox } from "@/components/vehicle-combobox";
+import { supabase } from "@/lib/supabase";
 
 export function AddJobModal() {
-  const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<FormMode>("vehicle-select")
-  const [selectedVehicleId, setSelectedVehicleId] = useState("")
-
-  // New vehicle form fields
-  const [newVehicleReg, setNewVehicleReg] = useState("")
-  const [newVehicleMake, setNewVehicleMake] = useState("")
-  const [newVehicleModel, setNewVehicleModel] = useState("")
-  const [newVehicleYear, setNewVehicleYear] = useState("")
-  const [ownerCustomerId, setOwnerCustomerId] = useState("")
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [vehicles, setVehicles] = useState<any[]>([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
 
   // Job fields
-  const [complaint, setComplaint] = useState("")
-  const [scheduledDate, setScheduledDate] = useState("")
-  const [mileageIn, setMileageIn] = useState("")
+  const [complaint, setComplaint] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [mileageIn, setMileageIn] = useState("");
 
-  const selectedVehicle = selectedVehicleId
-    ? getVehicleById(selectedVehicleId)
-    : null
-  const selectedCustomer = selectedVehicle
-    ? getCustomerById(selectedVehicle.customer_id)
-    : null
+  useEffect(() => {
+    async function fetchVehicles() {
+      const { data, error } = await supabase
+        .from("vehicle")
+        .select("id, reg_number, make, model, current_mileage, customer(name)")
+        .order("reg_number");
 
-  const resetForm = () => {
-    setMode("vehicle-select")
-    setSelectedVehicleId("")
-    setNewVehicleReg("")
-    setNewVehicleMake("")
-    setNewVehicleModel("")
-    setNewVehicleYear("")
-    setOwnerCustomerId("")
-    setComplaint("")
-    setScheduledDate("")
-    setMileageIn("")
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (mode === "vehicle-select" && !selectedVehicleId) {
-      alert("Please select a vehicle")
-      return
-    }
-
-    if (mode === "new-vehicle") {
-      if (!newVehicleReg || !newVehicleMake || !newVehicleModel || !ownerCustomerId) {
-        alert("Please fill in all required vehicle fields")
-        return
+      if (error) {
+        console.error("Error fetching vehicles:", error);
+      } else {
+        setVehicles(data || []);
       }
     }
 
-    if (!complaint || !scheduledDate) {
-      alert("Please fill in complaint and scheduled date")
-      return
+    if (open) {
+      fetchVehicles();
+    }
+  }, [open]);
+
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+
+  const resetForm = () => {
+    setSelectedVehicleId("");
+    setComplaint("");
+    setScheduledDate("");
+    setMileageIn("");
+    setLoading(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!selectedVehicleId) {
+      alert("Please select a vehicle");
+      return;
     }
 
-    // In a real app, this would submit to the database
-    console.log("Submitting job:", {
-      mode,
-      selectedVehicleId,
-      newVehicleReg,
-      newVehicleMake,
-      newVehicleModel,
-      newVehicleYear,
-      ownerCustomerId,
-      complaint,
-      scheduledDate,
-      mileageIn,
-    })
-    setOpen(false)
-    resetForm()
-  }
+    if (!complaint || !scheduledDate) {
+      alert("Please fill in complaint and scheduled date");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      // 3. Smart Mileage Logic
+      const finalMileageValue = mileageIn
+        ? parseInt(mileageIn)
+        : (selectedVehicle?.current_mileage || 0);
+
+      // 4. Submit Logic
+      const { data: newJob, error: jobError } = await supabase
+        .from("job")
+        .insert({
+          vehicle_id: selectedVehicleId,
+          complaint,
+          scheduled_date: scheduledDate,
+          mileage_in: finalMileageValue,
+          status: "PENDING",
+        } as any)
+        .select()
+        .single();
+
+      if (jobError) throw jobError;
+
+      // 4.5 Create Related Invoice
+      const { error: invoiceError } = await supabase
+        .from("invoice")
+        .insert({
+          job_id: newJob.id,
+          status: "UNPAID",
+          total_amount: 0,
+        });
+
+      if (invoiceError) throw invoiceError;
+
+      // 5. Post-Submit
+      setOpen(false);
+      resetForm();
+      window.location.reload();
+    } catch (err: any) {
+      console.error("Error creating job:", err);
+      alert(`Error creating job: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleOpenChange = (newOpen: boolean) => {
-    setOpen(newOpen)
+    setOpen(newOpen);
     if (!newOpen) {
-      resetForm()
+      resetForm();
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -134,273 +144,120 @@ export function AddJobModal() {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {mode === "vehicle-select" ? (
-            <>
-              {/* Vehicle Selection */}
-              <div className="space-y-3">
-                <Label className="text-base font-semibold">
-                  Select Vehicle
-                </Label>
-                <VehicleCombobox
-                  value={selectedVehicleId}
-                  onSelect={setSelectedVehicleId}
-                  onNewVehicle={() => setMode("new-vehicle")}
-                />
+          {/* Vehicle Selection */}
+          <div className="space-y-3">
+            <Label className="text-base font-semibold">
+              Select Vehicle *
+            </Label>
+            <VehicleCombobox
+              value={selectedVehicleId}
+              onSelect={setSelectedVehicleId}
+              vehicles={vehicles}
+              placeholder="Search by reg number, owner, or model..."
+            />
 
-                {selectedVehicle && (
-                  <div className="mt-4 p-4 bg-muted rounded-lg border border-border">
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">
-                          Registration:
-                        </span>
-                        <p className="font-semibold">
-                          {selectedVehicle.reg_number}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Model:</span>
-                        <p className="font-semibold">
-                          {selectedVehicle.make} {selectedVehicle.model}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Year:</span>
-                        <p className="font-semibold">
-                          {selectedVehicle.year}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">
-                          Current Mileage:
-                        </span>
-                        <p className="font-semibold">
-                          {selectedVehicle.current_mileage.toLocaleString()} km
-                        </p>
-                      </div>
-                      {selectedCustomer && (
-                        <>
-                          <div>
-                            <span className="text-muted-foreground">
-                              Owner:
-                            </span>
-                            <p className="font-semibold">
-                              {selectedCustomer.name}
-                            </p>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">
-                              Phone:
-                            </span>
-                            <p className="font-semibold">
-                              {selectedCustomer.phone}
-                            </p>
-                          </div>
-                        </>
-                      )}
-                      {selectedVehicle.last_service_date && (
-                        <div>
-                          <span className="text-muted-foreground">
-                            Last Service:
-                          </span>
-                          <p className="font-semibold">
-                            {new Date(
-                              selectedVehicle.last_service_date
-                            ).toLocaleDateString()}
-                          </p>
-                        </div>
-                      )}
-                    </div>
+            {selectedVehicle && (
+              <div className="mt-4 p-4 bg-muted rounded-lg border border-border">
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Registration:</span>
+                    <p className="font-semibold uppercase">
+                      {selectedVehicle.reg_number}
+                    </p>
                   </div>
-                )}
-              </div>
-
-              {/* Job Details */}
-              <div className="space-y-3">
-                <Label htmlFor="complaint" className="text-base font-semibold">
-                  Complaint / Description *
-                </Label>
-                <Textarea
-                  id="complaint"
-                  placeholder="Describe the customer's complaint and work to be done"
-                  value={complaint}
-                  onChange={(e) => setComplaint(e.target.value)}
-                  className="resize-none"
-                  rows={4}
-                />
-              </div>
-
-              {/* Mileage (Optional) */}
-              <div className="space-y-3">
-                <Label
-                  htmlFor="mileage"
-                  className="text-base font-semibold flex items-center gap-2"
-                >
-                  <Car className="h-4 w-4" />
-                  Mileage In (Optional)
-                </Label>
-                <Input
-                  id="mileage"
-                  type="number"
-                  placeholder="Leave blank to use current vehicle mileage"
-                  value={mileageIn}
-                  onChange={(e) => setMileageIn(e.target.value)}
-                />
-              </div>
-
-              {/* Scheduled Date */}
-              <div className="space-y-3">
-                <Label
-                  htmlFor="scheduled-date"
-                  className="text-base font-semibold"
-                >
-                  Scheduled Date *
-                </Label>
-                <Input
-                  id="scheduled-date"
-                  type="date"
-                  value={scheduledDate}
-                  onChange={(e) => setScheduledDate(e.target.value)}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              {/* New Vehicle Form */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 mb-4">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setMode("vehicle-select")}
-                  >
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back
-                  </Button>
-                  <h3 className="font-semibold">Add New Vehicle</h3>
-                </div>
-
-                {/* Vehicle Info */}
-                <div className="space-y-3">
-                  <Label htmlFor="reg-number" className="font-semibold">
-                    Registration Number *
-                  </Label>
-                  <Input
-                    id="reg-number"
-                    placeholder="e.g., ABC-1234"
-                    value={newVehicleReg}
-                    onChange={(e) => setNewVehicleReg(e.target.value)}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-3">
-                    <Label htmlFor="make" className="font-semibold">
-                      Make *
-                    </Label>
-                    <Input
-                      id="make"
-                      placeholder="e.g., Toyota"
-                      value={newVehicleMake}
-                      onChange={(e) => setNewVehicleMake(e.target.value)}
-                    />
+                  <div>
+                    <span className="text-muted-foreground">Owner:</span>
+                    <p className="font-semibold">
+                      {selectedVehicle.customer?.name || "No Owner"}
+                    </p>
                   </div>
-                  <div className="space-y-3">
-                    <Label htmlFor="model" className="font-semibold">
-                      Model *
-                    </Label>
-                    <Input
-                      id="model"
-                      placeholder="e.g., Camry"
-                      value={newVehicleModel}
-                      onChange={(e) => setNewVehicleModel(e.target.value)}
-                    />
+                  <div>
+                    <span className="text-muted-foreground">Model:</span>
+                    <p className="font-semibold">
+                      {selectedVehicle.make} {selectedVehicle.model}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">
+                      Last Recorded Mileage:
+                    </span>
+                    <p className="font-semibold">
+                      {selectedVehicle.current_mileage?.toLocaleString()} km
+                    </p>
                   </div>
                 </div>
-
-                <div className="space-y-3">
-                  <Label htmlFor="year" className="font-semibold">
-                    Year
-                  </Label>
-                  <Input
-                    id="year"
-                    type="number"
-                    placeholder="e.g., 2020"
-                    value={newVehicleYear}
-                    onChange={(e) => setNewVehicleYear(e.target.value)}
-                  />
-                </div>
-
-                {/* Owner Selection */}
-                <div className="space-y-3">
-                  <Label htmlFor="owner" className="font-semibold">
-                    Vehicle Owner *
-                  </Label>
-                  <Select value={ownerCustomerId} onValueChange={setOwnerCustomerId}>
-                    <SelectTrigger id="owner">
-                      <SelectValue placeholder="Select owner" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name} ({customer.phone})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Job Details (same as above) */}
-                <div className="space-y-3 pt-4">
-                  <Label
-                    htmlFor="complaint-new"
-                    className="text-base font-semibold"
-                  >
-                    Complaint / Description *
-                  </Label>
-                  <Textarea
-                    id="complaint-new"
-                    placeholder="Describe the customer's complaint and work to be done"
-                    value={complaint}
-                    onChange={(e) => setComplaint(e.target.value)}
-                    className="resize-none"
-                    rows={3}
-                  />
-                </div>
-
-                <div className="space-y-3">
-                  <Label
-                    htmlFor="scheduled-date-new"
-                    className="text-base font-semibold"
-                  >
-                    Scheduled Date *
-                  </Label>
-                  <Input
-                    id="scheduled-date-new"
-                    type="date"
-                    value={scheduledDate}
-                    onChange={(e) => setScheduledDate(e.target.value)}
-                  />
-                </div>
               </div>
-            </>
-          )}
+            )}
+          </div>
+
+          {/* Job Details */}
+          <div className="space-y-3">
+            <Label htmlFor="complaint" className="text-base font-semibold">
+              Complaint / Description *
+            </Label>
+            <Textarea
+              id="complaint"
+              placeholder="Describe the customer's complaint and work to be done"
+              value={complaint}
+              onChange={(e) => setComplaint(e.target.value)}
+              className="resize-none"
+              rows={4}
+              required
+            />
+          </div>
+
+          {/* Mileage (Optional) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-3">
+              <Label
+                htmlFor="mileage"
+                className="text-base font-semibold flex items-center gap-2"
+              >
+                <Car className="h-4 w-4" />
+                Mileage In (Optional)
+              </Label>
+              <Input
+                id="mileage"
+                type="number"
+                placeholder="Defaults to vehicle current km"
+                value={mileageIn}
+                onChange={(e) => setMileageIn(e.target.value)}
+              />
+            </div>
+
+            {/* Scheduled Date */}
+            <div className="space-y-3">
+              <Label
+                htmlFor="scheduled-date"
+                className="text-base font-semibold"
+              >
+                Scheduled Date *
+              </Label>
+              <Input
+                id="scheduled-date"
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
 
           <DialogFooter className="gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => handleOpenChange(false)}
+              disabled={loading}
             >
               Cancel
             </Button>
-            <Button type="submit" className="bg-primary">
-              Create Job
+            <Button type="submit" className="bg-primary" disabled={loading}>
+              {loading ? "Creating..." : "Create Job"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
