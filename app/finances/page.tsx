@@ -28,7 +28,7 @@ const statusConfig = {
   },
   WAITING_PARTS: {
     label: "Waiting Parts",
-    className: "bg-chart-4/20 text-chart-4 border-chart-4/30",
+    className: "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/30",
   },
   COMPLETED: {
     label: "Completed",
@@ -51,7 +51,7 @@ const invoiceStatusConfig = {
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "bg-destructive/20 text-destructive border-destructive/30",
+    className: "bg-slate-200 text-slate-700 border-slate-300",
   },
 };
 

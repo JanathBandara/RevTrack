@@ -17,31 +17,45 @@ import { type JobStatus } from "@/lib/data";
 import { useAllJobs } from "@/hooks/useAllJobs";
 import { cn } from "@/lib/utils";
 
-const statusConfig: Record<JobStatus, { label: string; className: string }> = {
+const statusConfig: Record<
+  JobStatus,
+  { label: string; className: string; dotClassName: string; calendarClassName: string }
+> = {
   PENDING: {
     label: "Pending",
     className: "bg-chart-3/20 text-chart-3 border-chart-3/30",
+    dotClassName: "bg-chart-3",
+    calendarClassName: "bg-chart-3/10 text-chart-3",
   },
   IN_PROGRESS: {
     label: "In Progress",
     className: "bg-chart-2/20 text-chart-2 border-chart-2/30",
+    dotClassName: "bg-chart-2",
+    calendarClassName: "bg-chart-2/10 text-chart-2",
   },
   WAITING_PARTS: {
     label: "Waiting",
-    className:
-      "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30",
+    className: "bg-rose-500/20 text-rose-600 border-rose-500/30",
+    dotClassName: "bg-rose-500",
+    calendarClassName: "bg-rose-500/10 text-rose-600",
   },
   COMPLETED: {
     label: "Completed",
     className: "bg-primary/20 text-primary border-primary/30",
+    dotClassName: "bg-primary",
+    calendarClassName: "bg-primary/10 text-primary",
   },
   DELIVERED: {
     label: "Delivered",
     className: "bg-chart-5/20 text-chart-5 border-chart-5/30",
+    dotClassName: "bg-chart-5",
+    calendarClassName: "bg-chart-5/10 text-chart-5",
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "bg-muted text-muted-foreground border-muted-foreground/30",
+    className: "bg-slate-200 text-slate-700 border-slate-300",
+    dotClassName: "bg-slate-500",
+    calendarClassName: "bg-slate-500/10 text-slate-500",
   },
 };
 
@@ -178,8 +192,8 @@ export default function CalendarPage() {
             <div key={key} className="flex items-center gap-2">
               <div
                 className={cn(
-                  "w-2.5 h-2.5 rounded-full",
-                  config.className.replace("/20", "").replace("text-", "bg-"),
+                  "w-2.5 h-2.5 rounded-full shrink-0",
+                  config.dotClassName,
                 )}
               />
               <span className="text-xs font-medium text-muted-foreground">
@@ -249,7 +263,7 @@ export default function CalendarPage() {
                             <div
                               className={cn(
                                 "text-[10px] md:text-xs p-1 md:p-1.5 rounded truncate cursor-pointer transition-all hover:scale-[1.02]",
-                                jobStatus.className.replace("/20", "/30"),
+                                jobStatus.calendarClassName,
                               )}
                               title={`Job #${job.job_number}: ${job.vehicle?.make} ${job.vehicle?.model} - ${job.complaint}`}
                             >
