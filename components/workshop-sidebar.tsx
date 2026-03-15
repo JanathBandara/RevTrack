@@ -11,12 +11,14 @@ import {
   Car,
   ChevronLeft,
   LayoutDashboard,
+  LogOut,
   Menu,
   Users,
   Wrench,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -133,10 +135,28 @@ function SidebarContent({
         ))}
       </nav>
 
+      {/* Logout Button */}
+      <div className="px-3 pb-3 mt-auto">
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            await supabase.auth.signOut();
+            window.location.href = "/login";
+          }}
+          className={cn(
+            "w-full flex items-center gap-3 justify-start text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/10 transition-colors",
+            collapsed && "justify-center px-2",
+          )}
+        >
+          <LogOut className="h-5 w-5 shrink-0" />
+          {!collapsed && <span className="font-medium text-sm">Log Out</span>}
+        </Button>
+      </div>
+
       {/* Footer */}
       <div
         className={cn(
-          "px-4 py-4 border-t border-sidebar-border",
+          "px-4 py-4 border-t border-sidebar-border mt-0",
           collapsed && "px-2",
         )}
       >

@@ -26,6 +26,12 @@ export async function updateSession(request: NextRequest) {
                     );
                 },
             },
+            global: {
+                // Ensure middleware always fetches fresh data from DB, not from Next.js fetch cache
+                fetch: (url, options) => {
+                    return fetch(url, { ...options, cache: "no-store" });
+                },
+            },
         },
     );
 
@@ -34,15 +40,30 @@ export async function updateSession(request: NextRequest) {
         data: { user },
     } = await supabase.auth.getUser();
 
-    if (
-        !user &&
-        !request.nextUrl.pathname.startsWith("/login") &&
-        !request.nextUrl.pathname.startsWith("/auth")
-    ) {
+    const isAuthPage = request.nextUrl.pathname.startsWith("/login") ||
+        request.nextUrl.pathname.startsWith("/auth");
+    const isOnboardingPage = request.nextUrl.pathname.startsWith("/onboarding");
+
+    if (!user && !isAuthPage) {
         // no user, potentially respond by redirecting the user to the login page
         const url = request.nextUrl.clone();
         url.pathname = "/login";
         return NextResponse.redirect(url);
+    }
+
+    if (user && !isAuthPage && !isOnboardingPage) {
+        // Check if user has a workshop_id in their profile
+        const { data: profile } = await supabase
+            .from("profiles")
+            .select("workshop_id")
+            .eq("id", user.id)
+            .single();
+
+        if (!profile || !profile.workshop_id) {
+            const url = request.nextUrl.clone();
+            url.pathname = "/onboarding";
+            return NextResponse.redirect(url);
+        }
     }
 
     return supabaseResponse;
