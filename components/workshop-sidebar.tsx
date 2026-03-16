@@ -86,10 +86,12 @@ function SidebarContent({
   collapsed,
   onNavigate,
   workshopSettings,
+  userEmail,
 }: {
   collapsed?: boolean;
   onNavigate?: () => void;
   workshopSettings?: WorkshopSidebarProps["workshopSettings"];
+  userEmail?: string | null;
 }) {
   const pathname = usePathname();
 
@@ -108,12 +110,10 @@ function SidebarContent({
         {!collapsed && (
           <div className="flex flex-col">
             <span className="font-bold text-sidebar-foreground tracking-tight">
-              {workshopSettings?.shop_name || "RevTrack"} | Rev.1
+              RevTrack | Rev.1
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
-              {workshopSettings?.shop_name
-                ? "Workshop Management"
-                : "Tracking every rev of the business"}
+              Tracking every rev of the business
             </span>
           </div>
         )}
@@ -178,7 +178,7 @@ function SidebarContent({
                 {workshopSettings?.shop_name || "RevTrack"}
               </span>
               <span className="text-xs text-sidebar-foreground/50">
-                {workshopSettings?.email || "Workshop Management"}
+                {userEmail || "Tracking every rev of the business"}
               </span>
             </div>
           )}
@@ -191,6 +191,15 @@ function SidebarContent({
 export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user?.email) {
+        setUserEmail(user.email);
+      }
+    });
+  }, []);
 
   return (
     <>
@@ -219,6 +228,7 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
           <SidebarContent
             onNavigate={() => setMobileOpen(false)}
             workshopSettings={workshopSettings}
+            userEmail={userEmail}
           />
         </SheetContent>
       </Sheet>
@@ -230,7 +240,11 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
           collapsed ? "w-16" : "w-64",
         )}
       >
-        <SidebarContent collapsed={collapsed} workshopSettings={workshopSettings} />
+        <SidebarContent 
+          collapsed={collapsed} 
+          workshopSettings={workshopSettings} 
+          userEmail={userEmail}
+        />
 
         {/* Collapse Toggle */}
         <Button
