@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,8 +21,21 @@ export default function LoginPage() {
     const [password, setPassword] = useState("");
     const [isEmailLoading, setIsEmailLoading] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const searchParams = useSearchParams();
 
     const supabase = createClient();
+
+    useEffect(() => {
+        const error = searchParams.get("error");
+        if (error === "unauthorized") {
+            toast.error("Unauthorized Access", {
+                description: "You do not have a registered profile. Please contact the administrator to be whitelisted.",
+                duration: 5000,
+            });
+            // Clean up the URL to prevent showing the toast repeatedly on refresh
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }, [searchParams]);
 
     const handleGoogleLogin = async () => {
         setIsGoogleLoading(true);

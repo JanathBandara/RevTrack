@@ -60,8 +60,13 @@ export async function updateSession(request: NextRequest) {
             .single();
 
         if (!profile || !profile.workshop_id) {
+            // Strict Profile Check: If public signups are disabled, only whitelisted users with profiles should access.
+            // If they somehow authenticated but lack a profile, immediately sign them out and reject.
+            await supabase.auth.signOut();
+            
             const url = request.nextUrl.clone();
-            url.pathname = "/onboarding";
+            url.pathname = "/login";
+            url.searchParams.set("error", "unauthorized");
             return NextResponse.redirect(url);
         }
     }
