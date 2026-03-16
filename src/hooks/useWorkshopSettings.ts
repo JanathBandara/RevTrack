@@ -40,7 +40,7 @@ export function useWorkshopSettings() {
                 const { data: workshopSettings } = await supabase
                     .from("workshop_settings")
                     .select("*")
-                    .eq("id", profile.workshop_id)
+                    .eq("workshop_id", profile.workshop_id)
                     .single();
 
                 setSettings(workshopSettings);

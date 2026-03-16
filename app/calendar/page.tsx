@@ -265,7 +265,7 @@ export default function CalendarPage() {
                                 "text-[10px] md:text-xs p-1 md:p-1.5 rounded truncate cursor-pointer transition-all hover:scale-[1.02]",
                                 jobStatus.calendarClassName,
                               )}
-                              title={`Job #${job.job_number}: ${job.vehicle?.make} ${job.vehicle?.model} - ${job.complaint}`}
+                              title={`Job ${job.job_number}: ${job.vehicle?.make} ${job.vehicle?.model} - ${job.complaint}`}
                             >
                               <div className="font-medium truncate hidden sm:block">
                                 {job.vehicle?.reg_number}

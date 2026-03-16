@@ -53,9 +53,21 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
     setError(null);
 
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workshop_id")
+        .eq("id", user.id)
+        .single();
+        
+      if (!profile?.workshop_id) throw new Error("Workshop context not found");
+
       const { data, error } = await supabase
         .from("customer")
         .insert({
+          workshop_id: profile.workshop_id,
           name: customerName,
           phone: customerPhone,
           email: customerEmail || null,
@@ -88,7 +100,19 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
     setError(null);
 
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workshop_id")
+        .eq("id", user.id)
+        .single();
+        
+      if (!profile?.workshop_id) throw new Error("Workshop context not found");
+
       const { error } = await supabase.from("vehicle").insert({
+        workshop_id: profile.workshop_id,
         customer_id: newCustomerId,
         reg_number: vehicleRegNumber.toUpperCase(),
         make: vehicleMake,

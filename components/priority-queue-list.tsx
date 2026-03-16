@@ -79,7 +79,7 @@ function PriorityJobCard({ job }: { job: any }) {
                                 {job.vehicle?.reg_number}
                             </span>
                             <span className="text-muted-foreground text-[11px] font-mono font-medium">
-                                #{job.job_number}
+                                {job.job_number}
                             </span>
                         </div>
                         <p className="text-sm font-medium text-card-foreground truncate">

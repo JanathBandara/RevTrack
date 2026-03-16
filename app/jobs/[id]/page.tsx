@@ -242,10 +242,21 @@ export default function JobDetailPage() {
       if (existingInvoices && existingInvoices.length > 0) {
         invoiceId = existingInvoices[0].id;
       } else {
-        // Create new invoice
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Not authenticated");
+        
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("workshop_id")
+          .eq("id", user.id)
+          .single();
+          
+        if (!profile?.workshop_id) throw new Error("Workshop context not found");
+
         const { data: newInvoice, error: createInvoiceError } = await supabase
           .from("invoice")
           .insert({
+            workshop_id: profile.workshop_id,
             job_id: id,
             status: invoiceStatus,
             total_amount: 0,
@@ -524,7 +535,7 @@ export default function JobDetailPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
-                  Job #{job.job_number}
+                  Job {job.job_number}
                 </h1>
                 <Badge
                   variant="outline"

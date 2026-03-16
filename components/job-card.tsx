@@ -99,7 +99,7 @@ export function JobCard(
                 <span className="font-mono">{vehicle.reg_number}</span>
                 <span className="text-muted-foreground/50">|</span>
                 <span className="font-mono text-primary">
-                  #{job.job_number}
+                  {job.job_number}
                 </span>
               </div>
             )}
