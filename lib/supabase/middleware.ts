@@ -59,7 +59,16 @@ export async function updateSession(request: NextRequest) {
             .eq("id", user.id)
             .single();
 
-        if (!profile || !profile.workshop_id) {
+        let redirectPath = request.nextUrl.pathname;
+        if (!profile) {
+            redirectPath = "/login";
+        } else if (!profile.workshop_id) {
+            redirectPath = "/onboarding";
+        }
+
+        console.log(`User: ${user.email}, WorkshopID: ${profile?.workshop_id ?? "NULL"}, Redirecting to: ${redirectPath}`);
+
+        if (!profile) {
             // Strict Profile Check: If public signups are disabled, only whitelisted users with profiles should access.
             // If they somehow authenticated but lack a profile, immediately sign them out and reject.
             await supabase.auth.signOut();
@@ -67,6 +76,12 @@ export async function updateSession(request: NextRequest) {
             const url = request.nextUrl.clone();
             url.pathname = "/login";
             url.searchParams.set("error", "unauthorized");
+            return NextResponse.redirect(url);
+        }
+
+        if (!profile.workshop_id) {
+            const url = request.nextUrl.clone();
+            url.pathname = "/onboarding";
             return NextResponse.redirect(url);
         }
     }

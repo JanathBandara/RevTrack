@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ export default function LoginPage() {
     const [isEmailLoading, setIsEmailLoading] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const searchParams = useSearchParams();
+    const router = useRouter();
 
     const supabase = createClient();
 
@@ -43,6 +44,10 @@ export default function LoginPage() {
             provider: "google",
             options: {
                 redirectTo: `${window.location.origin}/auth/callback`,
+                queryParams: {
+                    prompt: 'select_account',
+                    ...(email ? { login_hint: email } : {})
+                }
             },
         });
 
@@ -65,7 +70,8 @@ export default function LoginPage() {
             toast.error(error.message || "Invalid login credentials");
             setIsEmailLoading(false);
         } else {
-            window.location.href = "/";
+            router.refresh();
+            router.push("/");
         }
     };
 
