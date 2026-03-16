@@ -210,6 +210,18 @@ export default function JobDetailPage() {
     try {
       setIsSaving(true);
 
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workshop_id")
+        .eq("id", user.id)
+        .single();
+        
+      if (!profile?.workshop_id) throw new Error("Workshop context not found");
+      const workshopId = profile.workshop_id;
+
       // 1. Update Job Details
       const updateData: any = {
         mechanic_notes: mechanicNotes,
@@ -242,21 +254,10 @@ export default function JobDetailPage() {
       if (existingInvoices && existingInvoices.length > 0) {
         invoiceId = existingInvoices[0].id;
       } else {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) throw new Error("Not authenticated");
-        
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("workshop_id")
-          .eq("id", user.id)
-          .single();
-          
-        if (!profile?.workshop_id) throw new Error("Workshop context not found");
-
         const { data: newInvoice, error: createInvoiceError } = await supabase
           .from("invoice")
           .insert({
-            workshop_id: profile.workshop_id,
+            workshop_id: workshopId,
             job_id: id,
             status: invoiceStatus,
             total_amount: 0,
@@ -284,6 +285,7 @@ export default function JobDetailPage() {
           const { id: _oldId, ...rest } = item;
           return {
             ...rest,
+            workshop_id: workshopId,
             invoice_id: invoiceId,
             type: item.type, // types now match
           };

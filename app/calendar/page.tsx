@@ -84,6 +84,15 @@ function formatMonthYear(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
+function getLocalISODate(date: Date): string {
+  if (!date) return "";
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function CalendarPage() {
   const { jobs, loading, error } = useAllJobs();
   const today = new Date();
@@ -122,9 +131,16 @@ export default function CalendarPage() {
   const jobsByDate = jobs.reduce(
     (acc, job) => {
       if (!job.scheduled_date) return acc;
-      const date = new Date(job.scheduled_date);
-      if (isNaN(date.getTime())) return acc;
-      const dateKey = date.toISOString().split("T")[0];
+      
+      let dateKey = "";
+      if (typeof job.scheduled_date === "string") {
+        dateKey = (job.scheduled_date as string).split("T")[0];
+      } else if (job.scheduled_date instanceof Date) {
+        dateKey = getLocalISODate(job.scheduled_date);
+      } else {
+        return acc;
+      }
+      
       if (!acc[dateKey]) acc[dateKey] = [];
       acc[dateKey].push(job);
       return acc;
@@ -231,7 +247,7 @@ export default function CalendarPage() {
                   );
                 }
 
-                const dateKey = day.toISOString().split("T")[0];
+                const dateKey = getLocalISODate(day);
                 const dayJobs = jobsByDate[dateKey] || [];
                 const isToday = day.toDateString() === today.toDateString();
                 const isCurrentMonth = day.getMonth() === currentMonth;
@@ -297,7 +313,7 @@ export default function CalendarPage() {
               <CalendarIcon className="h-4 w-4 text-primary" />
               Today's Schedule
               <Badge variant="secondary" className="ml-2 text-xs">
-                {jobsByDate[today.toISOString().split("T")[0]]?.length || 0}
+                {jobsByDate[getLocalISODate(today)]?.length || 0}
                 {" "}
                 jobs
               </Badge>
@@ -305,7 +321,7 @@ export default function CalendarPage() {
           </CardHeader>
           <CardContent>
             {(() => {
-              const todayJobs = jobsByDate[today.toISOString().split("T")[0]] ||
+              const todayJobs = jobsByDate[getLocalISODate(today)] ||
                 [];
               if (todayJobs.length === 0) {
                 return (

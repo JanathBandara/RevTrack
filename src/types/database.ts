@@ -189,6 +189,7 @@ export interface Database {
             invoice_items: {
                 Row: {
                     id: string;
+                    workshop_id: number;
                     invoice_id: string;
                     description: string;
                     quantity: number | null;
@@ -197,6 +198,7 @@ export interface Database {
                 };
                 Insert: {
                     id?: string;
+                    workshop_id: number;
                     invoice_id: string;
                     description: string;
                     quantity?: number | null;
@@ -205,6 +207,7 @@ export interface Database {
                 };
                 Update: {
                     id?: string;
+                    workshop_id?: number;
                     invoice_id?: string;
                     description?: string;
                     quantity?: number | null;
