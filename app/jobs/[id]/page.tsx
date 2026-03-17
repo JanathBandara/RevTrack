@@ -969,11 +969,22 @@ export default function JobDetailPage() {
                                 min="0"
                                 step="0.01"
                                 value={discountAmount}
-                                onChange={(e) =>
-                                  setDiscountAmount(
-                                    Number.parseFloat(e.target.value) || 0,
-                                  )}
-                                className="bg-input border-rose-200 focus-visible:ring-rose-500 h-8 w-24 text-sm text-right text-rose-600 font-medium"
+                                disabled={laborTotal === 0}
+                                onChange={(e) => {
+                                  let val = Number.parseFloat(e.target.value) || 0;
+                                  if (val > laborTotal) {
+                                    val = laborTotal;
+                                    toast.warning(`Discount capped at labor subtotal (${formatCurrency(laborTotal)})`, {
+                                      id: "discount-cap-warning",
+                                    });
+                                  }
+                                  setDiscountAmount(val);
+                                }}
+                                className={cn(
+                                  "bg-input focus-visible:ring-rose-500 h-8 w-24 text-sm text-right font-medium transition-colors",
+                                  laborTotal === 0 ? "border-muted opacity-50 cursor-not-allowed" : "border-rose-200 text-rose-600"
+                                )}
+                                title={laborTotal === 0 ? "Add a labor item first to apply a discount" : "Labor Discount"}
                               />
                             </div>
                           </TableCell>
