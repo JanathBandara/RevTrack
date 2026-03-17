@@ -131,6 +131,7 @@ export default function FinancesPage() {
   let totalPartsPaid = 0;
   let totalLaborPaid = 0;
   let totalDiscountsPaid = 0;
+  let totalPartsCostPaid = 0;
 
   jobs.forEach((job) => {
     const inv = job.invoice?.[0];
@@ -140,12 +141,22 @@ export default function FinancesPage() {
       items.forEach((item: any) => {
         if (item.type === "PART") {
           totalPartsPaid += (item.quantity || 1) * (item.unit_price || 0);
+          totalPartsCostPaid += (item.quantity || 1) * (item.unit_cost || 0);
         } else if (item.type === "LABOR") {
           totalLaborPaid += (item.quantity || 1) * (item.unit_price || 0);
         }
       });
     }
   });
+
+  // Gross Profit = Total Paid (Revenue) - Total Parts Cost - Discounts
+  // (Labor cost is assumed to be the labor price minus overhead, but here we only track Parts COGS)
+  const grossProfit = Math.max(0, revenueCollected - totalPartsCostPaid);
+
+  // Parts Markup % = ((Total Parts Sales - Total Parts Cost) / Total Parts Cost) * 100
+  const partsMarkup = totalPartsCostPaid > 0
+    ? `${Math.round(((totalPartsPaid - totalPartsCostPaid) / totalPartsCostPaid) * 100)}%`
+    : "0%";
 
   // Net Labor = Total Labor - Discounts
   const netLaborPaid = Math.max(0, totalLaborPaid - totalDiscountsPaid);
@@ -176,19 +187,24 @@ export default function FinancesPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           <StatCard
             title="Revenue Collected"
             value={formatCurrency(revenueCollected)}
             icon={<Banknote className="h-5 w-5" />}
           />
           <StatCard
-            title="Outstanding Payments"
-            value={formatCurrency(outstandingPayments)}
-            icon={<TrendingUp className="h-5 w-5" />}
+            title="Gross Profit"
+            value={formatCurrency(grossProfit)}
+            icon={<TrendingUp className="h-5 w-5 text-emerald-500" />}
           />
           <StatCard
-            title="Work in Progress"
+            title="Outstanding"
+            value={formatCurrency(outstandingPayments)}
+            icon={<TrendingUp className="h-5 w-5 rotate-90" />}
+          />
+          <StatCard
+            title="WIP Pipeline"
             value={formatCurrency(projectedPipeline)}
             icon={<Package className="h-5 w-5" />}
           />
@@ -198,9 +214,9 @@ export default function FinancesPage() {
             icon={<TrendingUp className="h-5 w-5 rotate-180 text-rose-500" />}
           />
           <StatCard
-            title="Parts vs Labor (Paid)"
-            value={partsVsLabor}
-            icon={<Wrench className="h-5 w-5" />}
+            title="Parts Markup"
+            value={partsMarkup}
+            icon={<TrendingUp className="h-5 w-5 text-primary" />}
           />
         </div>
 

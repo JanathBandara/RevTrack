@@ -396,6 +396,7 @@ export default function JobDetailPage() {
       description: "",
       quantity: 1,
       unit_price: 0,
+      unit_cost: 0,
       type: "LABOR",
     };
     setInvoiceItemsList([...invoiceItemsList, newItem]);
@@ -406,11 +407,26 @@ export default function JobDetailPage() {
     field: keyof InvoiceItem,
     value: string | number,
   ) => {
-    setInvoiceItemsList(
-      invoiceItemsList.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      ),
-    );
+    const updatedList = invoiceItemsList.map((item) => {
+      if (item.id === id) {
+        const updatedItem = { ...item, [field]: value };
+
+        // Notify if cost exceeds price for Part items
+        if (updatedItem.type === "PART") {
+          const cost = updatedItem.unit_cost || 0;
+          const price = updatedItem.unit_price || 0;
+          if (cost > price && (field === "unit_cost" || field === "unit_price")) {
+            toast.warning(`Loss Warning: Purchase cost ($${cost}) is higher than selling price ($${price}) for this part.`, {
+              duration: 4000,
+              id: `margin-warning-${id}`, // Prevent duplicate toasts for same item
+            });
+          }
+        }
+        return updatedItem;
+      }
+      return item;
+    });
+    setInvoiceItemsList(updatedList);
   };
 
   const removeInvoiceItem = (id: string) => {
@@ -766,14 +782,17 @@ export default function JobDetailPage() {
                         <TableHead className="text-muted-foreground font-semibold">
                           Description
                         </TableHead>
-                        <TableHead className="text-muted-foreground font-semibold w-[100px]">
+                        <TableHead className="text-muted-foreground font-semibold w-[80px]">
                           Type
                         </TableHead>
-                        <TableHead className="text-muted-foreground font-semibold w-[70px] text-center">
+                        <TableHead className="text-muted-foreground font-semibold w-[80px] text-center">
                           Qty
                         </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[100px] text-right font-mono text-[9px] uppercase tracking-tighter decoration-dotted underline underline-offset-4" title="Internal purchase cost for internal profit tracking only">
+                          Cost (Unit)
+                        </TableHead>
                         <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
-                          Unit Price
+                          Price (Unit)
                         </TableHead>
                         <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
                           Total
@@ -786,7 +805,7 @@ export default function JobDetailPage() {
                         ? (
                           <TableRow>
                             <TableCell
-                              colSpan={6}
+                              colSpan={7}
                               className="text-center text-muted-foreground py-8"
                             >
                               No items added yet. Click "Add Item" to start.
@@ -829,18 +848,50 @@ export default function JobDetailPage() {
                                 </Select>
                               </TableCell>
                               <TableCell>
-                                <Input
-                                  type="number"
-                                  min="1"
-                                  value={item.quantity}
-                                  onChange={(e) =>
-                                    updateInvoiceItem(
-                                      item.id,
-                                      "quantity",
-                                      Number.parseInt(e.target.value) || 1,
-                                    )}
-                                  className="bg-input border-border h-8 text-sm text-center"
-                                />
+                                {item.type === "PART" ? (
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      updateInvoiceItem(
+                                        item.id,
+                                        "quantity",
+                                        Number.parseInt(e.target.value) || 1,
+                                      )}
+                                    className="bg-input border-border h-8 text-sm text-center"
+                                  />
+                                ) : (
+                                  <div className="text-center text-muted-foreground/30 text-xs italic">
+                                    N/A
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {item.type === "PART"
+                                  ? (
+                                    <Input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={item.unit_cost}
+                                      onChange={(e) =>
+                                        updateInvoiceItem(
+                                          item.id,
+                                          "unit_cost",
+                                          Number.parseFloat(e.target.value) ||
+                                            0,
+                                        )}
+                                      placeholder="Cost"
+                                      className="bg-input border-dashed border-muted-foreground/30 h-8 text-sm text-right focus-visible:ring-muted"
+                                      title="Purchase Cost (Internal use only)"
+                                    />
+                                  )
+                                  : (
+                                    <div className="text-right text-muted-foreground/30 text-xs italic pr-3">
+                                      N/A
+                                    </div>
+                                  )}
                               </TableCell>
                               <TableCell>
                                 <Input
@@ -881,7 +932,7 @@ export default function JobDetailPage() {
                       <TableFooter className="bg-muted/20">
                         <TableRow className="border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="text-right text-muted-foreground"
                           >
                             Parts Subtotal
@@ -893,7 +944,19 @@ export default function JobDetailPage() {
                         </TableRow>
                         <TableRow className="border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
+                            className="text-right text-muted-foreground"
+                          >
+                            Labor Subtotal
+                          </TableCell>
+                          <TableCell className="text-right font-medium text-card-foreground">
+                            {formatCurrency(laborTotal)}
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
+                        <TableRow className="border-border">
+                          <TableCell
+                            colSpan={5}
                             className="text-right text-rose-600 italic font-semibold"
                           >
                             Labor Discount
@@ -918,7 +981,7 @@ export default function JobDetailPage() {
                         </TableRow>
                         <TableRow className="border-t-2 border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="text-right font-semibold text-card-foreground"
                           >
                             Final Total

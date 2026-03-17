@@ -66,6 +66,7 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   unit_price: number;
+  unit_cost: number;
   type: InvoiceItemType;
 }
 
@@ -376,6 +377,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Full Synthetic Oil (5W-30)",
     quantity: 5,
     unit_price: 12.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -384,6 +386,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Oil Filter",
     quantity: 1,
     unit_price: 18.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -392,6 +395,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Valve Cover Gasket",
     quantity: 1,
     unit_price: 45.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -400,6 +404,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Oil Change Labor",
     quantity: 1,
     unit_price: 49.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   {
@@ -408,6 +413,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Valve Cover Gasket Replacement",
     quantity: 2,
     unit_price: 85.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 2 - Brake Pads
@@ -417,6 +423,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Front)",
     quantity: 1,
     unit_price: 89.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -425,6 +432,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Rear)",
     quantity: 1,
     unit_price: 79.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -433,6 +441,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Brake Fluid",
     quantity: 1,
     unit_price: 15.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -441,6 +450,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Brake Pad Installation Labor",
     quantity: 2,
     unit_price: 75.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 3 - AC Diagnostic
@@ -450,6 +460,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "AC System Diagnostic",
     quantity: 1,
     unit_price: 89.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 4 - Tire Rotation
@@ -459,6 +470,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Tire Rotation",
     quantity: 1,
     unit_price: 29.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   {
@@ -467,6 +479,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Wheel Balancing (4 wheels)",
     quantity: 4,
     unit_price: 15.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 5 - Transmission Service
@@ -476,6 +489,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Fluid (ATF)",
     quantity: 12,
     unit_price: 8.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -484,6 +498,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Filter",
     quantity: 1,
     unit_price: 35.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -492,6 +507,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Gasket",
     quantity: 1,
     unit_price: 22.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -500,6 +516,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Service Labor",
     quantity: 3,
     unit_price: 85.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 6 - Battery Diagnostic
@@ -509,6 +526,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "EV Battery Diagnostic",
     quantity: 1,
     unit_price: 149.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 7 - Suspension Inspection
@@ -518,6 +536,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Suspension Diagnostic",
     quantity: 1,
     unit_price: 75.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 8 - Check Engine Light
@@ -527,6 +546,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "O2 Sensor",
     quantity: 1,
     unit_price: 125.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -535,6 +555,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Diagnostic + O2 Sensor Replacement",
     quantity: 1,
     unit_price: 120.0,
+    unit_cost: 0,
     type: "LABOR",
   },
 ];
