@@ -96,7 +96,7 @@ const statusConfig: Record<
   },
 };
 
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatNumber } from "@/lib/formatters";
 
 function formatDate(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return "Not Scheduled"; // Catch null or undefined
@@ -460,7 +460,7 @@ export default function JobDetailPage() {
                 {vehicle?.year} {vehicle?.make} {vehicle?.model}
               </p>
               <p>Reg: {vehicle?.reg_number}</p>
-              <p>Mileage In: {job.mileage_in.toLocaleString()} mi</p>
+              <p>Mileage In: {formatNumber(job.mileage_in)} mi</p>
             </div>
           </div>
 
@@ -491,7 +491,7 @@ export default function JobDetailPage() {
                 <tr key={item.id} className="border-b border-gray-300">
                   <td className="py-2">{item.description}</td>
                   <td className="text-center py-2">{item.type}</td>
-                  <td className="text-center py-2">{item.quantity}</td>
+                  <td className="text-center py-2">{formatNumber(item.quantity)}</td>
                   <td className="text-right py-2">
                     {formatCurrency(item.unit_price)}
                   </td>
@@ -1083,7 +1083,7 @@ export default function JobDetailPage() {
                       </p>
                       <p className="font-semibold text-card-foreground flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        {job.mileage_in.toLocaleString()} mi
+                        {formatNumber(job.mileage_in)} mi
                       </p>
                     </div>
                   </div>
