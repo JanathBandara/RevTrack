@@ -24,6 +24,7 @@ import {
     MapPin,
     Phone,
     Store,
+    User,
     Wrench,
 } from "lucide-react";
 
@@ -31,6 +32,7 @@ export default function OnboardingPage() {
     const router = useRouter();
 
     // Form States
+    const [fullName, setFullName] = useState("");
     const [workshopName, setWorkshopName] = useState("");
     const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
@@ -49,7 +51,7 @@ export default function OnboardingPage() {
 
         // Validation
         if (
-            !workshopName || !phone || !email || !address || !password ||
+            !fullName || !workshopName || !phone || !email || !address || !password ||
             !confirmPassword
         ) {
             toast.error("Please fill in all mandatory fields");
@@ -148,6 +150,7 @@ export default function OnboardingPage() {
                 .from("profiles")
                 .update({
                     workshop_id: newWorkshopId,
+                    full_name: fullName,
                 })
                 .eq("id", user.id);
 
@@ -210,6 +213,23 @@ export default function OnboardingPage() {
                             </div>
 
                             <div className="space-y-3">
+                                <Label htmlFor="fullName">
+                                    Your Full Name{" "}
+                                    <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="fullName"
+                                    placeholder="e.g. John Doe"
+                                    value={fullName}
+                                    onChange={(e) =>
+                                        setFullName(e.target.value)}
+                                    className="h-11"
+                                    disabled={loading}
+                                    required
+                                />
+                            </div>
+
+                            <div className="space-y-3 mt-4">
                                 <Label htmlFor="workshopName">
                                     Workshop Name{" "}
                                     <span className="text-destructive">*</span>
@@ -395,7 +415,7 @@ export default function OnboardingPage() {
                         <Button
                             type="submit"
                             className="w-full h-12 text-base font-semibold mt-4 transition-all"
-                            disabled={loading || !workshopName || !phone ||
+                            disabled={loading || !fullName || !workshopName || !phone ||
                                 !email || !address || !password ||
                                 !confirmPassword ||
                                 (password !== confirmPassword)}

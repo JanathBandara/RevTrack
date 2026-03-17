@@ -48,41 +48,59 @@ export async function updateSession(request: NextRequest) {
         // no user, potentially respond by redirecting the user to the login page
         const url = request.nextUrl.clone();
         url.pathname = "/login";
-        return NextResponse.redirect(url);
+        
+        const redirectResponse = NextResponse.redirect(url);
+        supabaseResponse.cookies.getAll().forEach((cookie) => {
+            redirectResponse.cookies.set(cookie.name, cookie.value);
+        });
+        return redirectResponse;
     }
 
-    if (user && !isAuthPage && !isOnboardingPage) {
-        // Check if user has a workshop_id in their profile
+    if (user && !isAuthPage) {
+        // Fetch user's profile
         const { data: profile } = await supabase
             .from("profiles")
             .select("workshop_id")
             .eq("id", user.id)
             .single();
 
-        let redirectPath = request.nextUrl.pathname;
         if (!profile) {
-            redirectPath = "/login";
-        } else if (!profile.workshop_id) {
-            redirectPath = "/onboarding";
-        }
-
-        console.log(`User: ${user.email}, WorkshopID: ${profile?.workshop_id ?? "NULL"}, Redirecting to: ${redirectPath}`);
-
-        if (!profile) {
-            // Strict Profile Check: If public signups are disabled, only whitelisted users with profiles should access.
-            // If they somehow authenticated but lack a profile, immediately sign them out and reject.
+            // Uninvited User: Authenticated via provider but not whitelisted in DB
+            console.log(`User: ${user.email}, NO PROFILE, Redirecting to: /login?error=access_denied`);
             await supabase.auth.signOut();
             
             const url = request.nextUrl.clone();
             url.pathname = "/login";
-            url.searchParams.set("error", "unauthorized");
-            return NextResponse.redirect(url);
+            url.searchParams.set("error", "access_denied");
+            
+            const redirectResponse = NextResponse.redirect(url);
+            
+            // Explicitly delete any Supabase auth cookies in the new response
+            request.cookies.getAll().forEach(cookie => {
+                if (cookie.name.startsWith('sb-')) {
+                    redirectResponse.cookies.delete(cookie.name);
+                }
+            });
+            
+            // Copy any freshly mutated cookies from supabaseResponse (e.g. max-age=0 from signOut)
+            supabaseResponse.cookies.getAll().forEach((cookie) => {
+                redirectResponse.cookies.set(cookie.name, cookie.value);
+            });
+            
+            return redirectResponse;
         }
 
-        if (!profile.workshop_id) {
+        if (!profile.workshop_id && !isOnboardingPage) {
+            // Invited User, incomplete setup
+            console.log(`User: ${user.email}, WorkshopID: NULL, Redirecting to: /onboarding`);
             const url = request.nextUrl.clone();
             url.pathname = "/onboarding";
-            return NextResponse.redirect(url);
+            
+            const redirectResponse = NextResponse.redirect(url);
+            supabaseResponse.cookies.getAll().forEach((cookie) => {
+                redirectResponse.cookies.set(cookie.name, cookie.value);
+            });
+            return redirectResponse;
         }
     }
 

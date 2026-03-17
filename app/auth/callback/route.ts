@@ -25,6 +25,6 @@ export async function GET(request: Request) {
         }
     }
 
-    // return the user to an error page with instructions
-    return NextResponse.redirect(`${origin}/auth/auth-code-error`);
+    // return the user to the login page with an access denied error
+    return NextResponse.redirect(new URL("/login?error=access_denied", request.url));
 }
