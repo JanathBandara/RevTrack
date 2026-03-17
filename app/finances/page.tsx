@@ -9,8 +9,10 @@ import {
   TrendingDown, 
   TrendingUp, 
   Wrench,
-  CalendarDays
+  CalendarDays,
+  AlertCircle
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { StatCard } from "@/components/stat-card";
@@ -169,6 +171,21 @@ function FinancesContent() {
     };
   }, [currentJobs, prevJobs]);
 
+  const sortedInvoices = useMemo(() => {
+    const getRelevantDate = (job: any) => {
+      const inv = job.invoice?.[0];
+      if (inv?.paid_at) return new Date(inv.paid_at).getTime();
+      if (job.completed_date) return new Date(job.completed_date).getTime();
+      return new Date(job.created_at).getTime();
+    };
+
+    return [...currentJobs]
+      .filter((job) => job.invoice && job.invoice.length > 0)
+      .sort((a, b) => getRelevantDate(b) - getRelevantDate(a));
+  }, [currentJobs]);
+
+  const recentInvoices = sortedInvoices.slice(0, 10);
+
   if (loading || (prevLoading && stats.revenue === 0)) {
     return (
       <div className="flex h-[calc(100vh-200px)] items-center justify-center">
@@ -188,7 +205,6 @@ function FinancesContent() {
     );
   }
 
-  const recentInvoices = currentJobs.filter((job) => job.invoice && job.invoice.length > 0).slice(0, 10);
 
   return (
     <div className="space-y-6">
@@ -287,22 +303,48 @@ function FinancesContent() {
                     const invStatus = inv?.status || "UNPAID";
                     const status = (invoiceStatusConfig as any)[invStatus] || invoiceStatusConfig.UNPAID;
                     const isInProgress = !["COMPLETED", "DELIVERED"].includes(job.status);
+                    const isDebtor = job.status === "DELIVERED" && invStatus === "UNPAID";
+
+                    // Date Logic
+                    let displayDate = new Date(job.created_at);
+                    let dateLabel = "Opened";
+                    if (inv?.paid_at) {
+                      displayDate = new Date(inv.paid_at);
+                      dateLabel = "Paid";
+                    } else if (job.completed_date) {
+                      displayDate = new Date(job.completed_date);
+                      dateLabel = "Completed";
+                    }
 
                     return (
-                      <TableRow key={job.id} className="border-border">
+                      <TableRow 
+                        key={job.id} 
+                        className={cn(
+                          "border-border transition-colors",
+                          isDebtor && "bg-rose-500/5 hover:bg-rose-500/10 border-l-2 border-l-rose-500"
+                        )}
+                      >
                         <TableCell className="font-medium text-card-foreground">
-                          <span className="text-primary font-mono mr-2">{job.job_number}</span>
-                          <span className="line-clamp-1">{job.complaint}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-primary font-mono">{job.job_number}</span>
+                            <span className="line-clamp-1">{job.complaint}</span>
+                            {isDebtor && (
+                              <AlertCircle className="h-4 w-4 text-rose-500 flex-shrink-0" />
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {job.vehicle ? `${job.vehicle.make} ${job.vehicle.model} (${job.vehicle.reg_number})` : "N/A"}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
-                          {inv?.paid_at 
-                            ? new Date(inv.paid_at).toLocaleDateString("en-GB") 
-                            : job.completed_date 
-                              ? new Date(job.completed_date).toLocaleDateString("en-GB") 
-                              : "Pending"}
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground/60 leading-none mb-1">
+                              {dateLabel}
+                            </span>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {displayDate.toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge variant="outline" className={cn("text-[10px]", status.className)}>
@@ -318,6 +360,16 @@ function FinancesContent() {
                 </TableBody>
               </Table>
             </div>
+            {sortedInvoices.length > 10 && (
+              <div className="mt-4 flex justify-center">
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/jobs" className="text-xs text-primary font-medium flex items-center gap-2">
+                    View All {sortedInvoices.length} Invoices for {monthName}
+                    <ChevronRight className="h-3 w-3" />
+                  </Link>
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
