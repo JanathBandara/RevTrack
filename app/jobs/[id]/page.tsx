@@ -124,6 +124,7 @@ export default function JobDetailPage() {
   // Editable state
   const [mechanicNotes, setMechanicNotes] = useState("");
   const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
   const [invoiceStatus, setInvoiceStatus] = useState<InvoiceStatus>("UNPAID");
   const [isSaving, setIsSaving] = useState(false);
@@ -147,6 +148,7 @@ export default function JobDetailPage() {
       "UNPAID";
 
     const invStatusChanged = invoiceStatus !== originalInvStatus;
+    const discountChanged = discountAmount !== (job.invoice && job.invoice[0]?.discount_amount || 0);
 
     if (invoiceItemsList.length !== originalInvItems.length) {
       invItemsChanged = true;
@@ -166,7 +168,7 @@ export default function JobDetailPage() {
       }
     }
 
-    return notesChanged || statusChanged || invItemsChanged || invStatusChanged;
+    return notesChanged || statusChanged || invItemsChanged || invStatusChanged || discountChanged;
   }, [
     job,
     mechanicNotes,
@@ -199,9 +201,11 @@ export default function JobDetailPage() {
       if (job.invoice && job.invoice.length > 0) {
         setInvoiceItemsList(job.invoice[0].invoice_items || []);
         setInvoiceStatus(job.invoice[0].status);
+        setDiscountAmount(job.invoice[0].discount_amount || 0);
       } else {
         setInvoiceItemsList([]);
         setInvoiceStatus("UNPAID");
+        setDiscountAmount(0);
       }
     }
   }, [job]);
@@ -261,6 +265,7 @@ export default function JobDetailPage() {
             job_id: id,
             status: invoiceStatus,
             total_amount: 0,
+            discount_amount: discountAmount,
           })
           .select()
           .single();
@@ -304,6 +309,7 @@ export default function JobDetailPage() {
         .from("invoice")
         .update({
           total_amount: totalAmount,
+          discount_amount: discountAmount,
           status: invoiceStatus,
         })
         .eq("id", invoiceId);
@@ -366,11 +372,13 @@ export default function JobDetailPage() {
   const customer = vehicle?.customer;
   const status = statusConfig[currentStatus];
 
-  const calculateTotal = () =>
+  const calculateSubtotal = () =>
     invoiceItemsList.reduce(
       (sum, item) => sum + item.quantity * item.unit_price,
       0,
     );
+
+  const calculateTotal = () => Math.max(0, calculateSubtotal() - discountAmount);
 
   const partsTotal = invoiceItemsList
     .filter((item) => item.type === "PART")
@@ -494,6 +502,16 @@ export default function JobDetailPage() {
                   {formatCurrency(laborTotal)}
                 </td>
               </tr>
+              {discountAmount > 0 && (
+                <tr className="text-rose-600 font-medium">
+                  <td colSpan={4} className="text-right py-2 italic font-semibold">
+                    Labor Discount:
+                  </td>
+                  <td className="text-right py-2">
+                    -{formatCurrency(discountAmount)}
+                  </td>
+                </tr>
+              )}
               <tr className="border-t-2 border-black font-bold">
                 <td colSpan={4} className="text-right py-2">
                   Total:
@@ -876,12 +894,25 @@ export default function JobDetailPage() {
                         <TableRow className="border-border">
                           <TableCell
                             colSpan={4}
-                            className="text-right text-muted-foreground"
+                            className="text-right text-rose-600 italic font-semibold"
                           >
-                            Labor Subtotal
+                            Labor Discount
                           </TableCell>
-                          <TableCell className="text-right font-medium text-card-foreground">
-                            {formatCurrency(laborTotal)}
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <span className="text-rose-600 font-medium">-</span>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={discountAmount}
+                                onChange={(e) =>
+                                  setDiscountAmount(
+                                    Number.parseFloat(e.target.value) || 0,
+                                  )}
+                                className="bg-input border-rose-200 focus-visible:ring-rose-500 h-8 w-24 text-sm text-right text-rose-600 font-medium"
+                              />
+                            </div>
                           </TableCell>
                           <TableCell />
                         </TableRow>
@@ -890,7 +921,7 @@ export default function JobDetailPage() {
                             colSpan={4}
                             className="text-right font-semibold text-card-foreground"
                           >
-                            Total Estimate
+                            Final Total
                           </TableCell>
                           <TableCell className="text-right font-bold text-lg text-primary">
                             {formatCurrency(calculateTotal())}

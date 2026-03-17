@@ -54,6 +54,7 @@ export interface Invoice {
   job_id: string;
   status: InvoiceStatus;
   total_amount: number;
+  discount_amount: number;
   payment_method: PaymentMethod | null;
   created_at: Date;
 }
@@ -297,6 +298,7 @@ export const invoices: Invoice[] = [
     job_id: "job-1",
     status: "UNPAID",
     total_amount: 363.92,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-25"),
   },
@@ -305,6 +307,7 @@ export const invoices: Invoice[] = [
     job_id: "job-2",
     status: "UNPAID",
     total_amount: 335.97,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-24"),
   },
@@ -313,6 +316,7 @@ export const invoices: Invoice[] = [
     job_id: "job-3",
     status: "UNPAID",
     total_amount: 89.99,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-26"),
   },
@@ -321,6 +325,7 @@ export const invoices: Invoice[] = [
     job_id: "job-4",
     status: "PAID",
     total_amount: 89.99,
+    discount_amount: 0,
     payment_method: "CARD",
     created_at: new Date("2026-01-22"),
   },
@@ -329,6 +334,7 @@ export const invoices: Invoice[] = [
     job_id: "job-5",
     status: "UNPAID",
     total_amount: 419.88,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-26"),
   },
@@ -337,6 +343,7 @@ export const invoices: Invoice[] = [
     job_id: "job-6",
     status: "UNPAID",
     total_amount: 149.99,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-27"),
   },
@@ -345,6 +352,7 @@ export const invoices: Invoice[] = [
     job_id: "job-7",
     status: "UNPAID",
     total_amount: 75.0,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-27"),
   },
@@ -353,6 +361,7 @@ export const invoices: Invoice[] = [
     job_id: "job-8",
     status: "UNPAID",
     total_amount: 245.0,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-24"),
   },

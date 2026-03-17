@@ -84,6 +84,7 @@ export default function FinancesPage() {
   }
 
   // 1. Revenue Collected: Sum of inv.total_amount where inv.status === 'PAID'
+  // Note: inv.total_amount is already net of discount per our updated save logic
   const revenueCollected = jobs.reduce((sum, job) => {
     const inv = job.invoice?.[0];
     if (inv?.status === "PAID") {
@@ -91,7 +92,7 @@ export default function FinancesPage() {
     }
     return sum;
   }, 0);
-
+ 
   // 2. Outstanding Payments: Sum of inv.total_amount where inv.status === 'UNPAID' AND job.status is 'COMPLETED' or 'DELIVERED'
   const outstandingPayments = jobs.reduce((sum, job) => {
     const inv = job.invoice?.[0];
@@ -116,14 +117,26 @@ export default function FinancesPage() {
     return sum;
   }, 0);
 
-  // 4. Parts vs Labor (Paid): For all jobs with PAID invoices, calculate percentage split
+  // 4. Total Discounts Given
+  const totalDiscounts = jobs.reduce((sum, job) => {
+    const inv = job.invoice?.[0];
+    // We track discounts for all non-cancelled invoices
+    if (inv && inv.status !== "CANCELLED") {
+      return sum + (inv.discount_amount || 0);
+    }
+    return sum;
+  }, 0);
+
+  // 5. Parts vs Labor (Paid): For all jobs with PAID invoices, calculate percentage split
   let totalPartsPaid = 0;
   let totalLaborPaid = 0;
+  let totalDiscountsPaid = 0;
 
   jobs.forEach((job) => {
     const inv = job.invoice?.[0];
     if (inv?.status === "PAID") {
       const items = inv.invoice_items || [];
+      totalDiscountsPaid += (inv.discount_amount || 0);
       items.forEach((item: any) => {
         if (item.type === "PART") {
           totalPartsPaid += (item.quantity || 1) * (item.unit_price || 0);
@@ -134,10 +147,13 @@ export default function FinancesPage() {
     }
   });
 
-  const totalPaid = totalPartsPaid + totalLaborPaid;
-  const partsVsLabor = totalPaid > 0
-    ? `${Math.round((totalPartsPaid / totalPaid) * 100)}% / ${
-      Math.round((totalLaborPaid / totalPaid) * 100)
+  // Net Labor = Total Labor - Discounts
+  const netLaborPaid = Math.max(0, totalLaborPaid - totalDiscountsPaid);
+  const totalPaidNet = totalPartsPaid + netLaborPaid;
+
+  const partsVsLabor = totalPaidNet > 0
+    ? `${Math.round((totalPartsPaid / totalPaidNet) * 100)}% / ${
+      Math.round((netLaborPaid / totalPaidNet) * 100)
     }%`
     : "0% / 0%";
 
@@ -160,7 +176,7 @@ export default function FinancesPage() {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard
             title="Revenue Collected"
             value={formatCurrency(revenueCollected)}
@@ -175,6 +191,11 @@ export default function FinancesPage() {
             title="Work in Progress"
             value={formatCurrency(projectedPipeline)}
             icon={<Package className="h-5 w-5" />}
+          />
+          <StatCard
+            title="Total Discounts"
+            value={formatCurrency(totalDiscounts)}
+            icon={<TrendingUp className="h-5 w-5 rotate-180 text-rose-500" />}
           />
           <StatCard
             title="Parts vs Labor (Paid)"
