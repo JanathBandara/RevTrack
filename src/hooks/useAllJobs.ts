@@ -19,7 +19,7 @@ export function useAllJobs() {
             try {
                 const { data, error } = await supabase
                     .from("job")
-                    .select("*, vehicle(*, customer(*))")
+                    .select("*, vehicle(*, customer(*)), invoice(*)")
                     .order("created_at", { ascending: false });
 
                 if (error) {

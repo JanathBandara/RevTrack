@@ -180,9 +180,18 @@ function FinancesContent() {
     };
 
     return [...currentJobs]
-      .filter((job) => job.invoice && job.invoice.length > 0)
+      .filter((job) => {
+        const inv = job.invoice?.[0];
+        const paidAt = inv?.paid_at ? new Date(inv.paid_at) : null;
+        const completedAt = job.completed_date ? new Date(job.completed_date) : null;
+        
+        const matchesPaid = paidAt && paidAt.getMonth() === month && paidAt.getFullYear() === year;
+        const matchesCompleted = completedAt && completedAt.getMonth() === month && completedAt.getFullYear() === year;
+        
+        return (matchesPaid || matchesCompleted) && !!inv;
+      })
       .sort((a, b) => getRelevantDate(b) - getRelevantDate(a));
-  }, [currentJobs]);
+  }, [currentJobs, month, year]);
 
   const recentInvoices = sortedInvoices.slice(0, 10);
 
@@ -306,14 +315,15 @@ function FinancesContent() {
                     const isDebtor = job.status === "DELIVERED" && invStatus === "UNPAID";
 
                     // Date Logic
-                    let displayDate = new Date(job.created_at);
-                    let dateLabel = "Opened";
+                    let displayDate = job.completed_date ? new Date(job.completed_date) : new Date(job.created_at);
+                    let dateLabel = "Ready for Payment";
+                    
                     if (inv?.paid_at) {
                       displayDate = new Date(inv.paid_at);
                       dateLabel = "Paid";
                     } else if (job.completed_date) {
                       displayDate = new Date(job.completed_date);
-                      dateLabel = "Completed";
+                      dateLabel = "Ready for Payment";
                     }
 
                     return (
@@ -363,7 +373,7 @@ function FinancesContent() {
             {sortedInvoices.length > 10 && (
               <div className="mt-4 flex justify-center">
                 <Button variant="ghost" size="sm" asChild>
-                  <Link href="/jobs" className="text-xs text-primary font-medium flex items-center gap-2">
+                  <Link href={`/jobs?month=${month}&year=${year}`} className="text-xs text-primary font-medium flex items-center gap-2">
                     View All {sortedInvoices.length} Invoices for {monthName}
                     <ChevronRight className="h-3 w-3" />
                   </Link>

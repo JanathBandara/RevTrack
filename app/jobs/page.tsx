@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Filter, LayoutGrid, List } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Filter, LayoutGrid, List, CalendarDays, ArrowLeft } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { JobCard } from "@/components/job-card";
 import { AddJobModal } from "@/components/add-job-modal";
@@ -20,24 +22,43 @@ const statusColumns: { status: JobStatus; label: string; color: string }[] = [
 ];
 
 export default function JobsPage() {
+  const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const { jobs: allJobs, loading, error } = useAllJobs();
 
+  const filterMonth = searchParams.get("month") ? parseInt(searchParams.get("month")!) : null;
+  const filterYear = searchParams.get("year") ? parseInt(searchParams.get("year")!) : null;
+
+  const filteredJobs = useMemo(() => {
+    if (filterMonth === null || filterYear === null) return allJobs;
+
+    return allJobs.filter((job) => {
+      const inv = (job as any).invoice?.[0];
+      const paidAt = inv?.paid_at ? new Date(inv.paid_at) : null;
+      const completedAt = job.completed_date ? new Date(job.completed_date) : null;
+
+      const matchesPaid = paidAt && paidAt.getMonth() === filterMonth && paidAt.getFullYear() === filterYear;
+      const matchesCompleted = completedAt && completedAt.getMonth() === filterMonth && completedAt.getFullYear() === filterYear;
+
+      return matchesPaid || matchesCompleted;
+    });
+  }, [allJobs, filterMonth, filterYear]);
+
   const getJobsByStatus = (status: JobStatus) => {
-    const filteredJobs = allJobs.filter((job) => job.status === status);
+    const jobsForStatus = filteredJobs.filter((job) => job.status === status);
     
     // 1. Pending Jobs: Sort by scheduled date (oldest first/soonest first)
     if (status === "PENDING") {
-      return [...filteredJobs].sort(
+      return [...jobsForStatus].sort(
         (a, b) =>
-          new Date(a.scheduled_date).getTime() -
-          new Date(b.scheduled_date).getTime(),
+          new Date(a.scheduled_date!).getTime() -
+          new Date(b.scheduled_date!).getTime(),
       );
     }
 
     // 2. Delivered Jobs: Sort by actual delivery date (newest first)
     if (status === "DELIVERED") {
-      return [...filteredJobs]
+      return [...jobsForStatus]
         .sort((a, b) => {
           const dateA = a.completed_date ? new Date(a.completed_date).getTime() : new Date(a.updated_at).getTime();
           const dateB = b.completed_date ? new Date(b.completed_date).getTime() : new Date(b.updated_at).getTime();
@@ -47,7 +68,7 @@ export default function JobsPage() {
     }
 
     // 3. All other statuses (IN_PROGRESS, WAITING_PARTS, COMPLETED): Sort by last update
-    return [...filteredJobs].sort(
+    return [...jobsForStatus].sort(
       (a, b) =>
         new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
     );
@@ -80,12 +101,23 @@ export default function JobsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
-              Active Jobs
+              {filterMonth !== null ? "Job History" : "Active Jobs"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Manage and track all workshop service jobs.
+              {filterMonth !== null 
+                ? `Showing jobs from ${new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(filterYear!, filterMonth))} ${filterYear}`
+                : "Manage and track all workshop service jobs."}
             </p>
           </div>
+
+          {filterMonth !== null && (
+            <Button variant="outline" size="sm" asChild className="mb-2 sm:mb-0">
+              <Link href="/finances" className="flex items-center gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Finances
+              </Link>
+            </Button>
+          )}
 
           <div className="flex items-center gap-3">
             {/* View Toggle */}
