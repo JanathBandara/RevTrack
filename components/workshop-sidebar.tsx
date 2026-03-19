@@ -209,7 +209,7 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden fixed top-3 left-3 z-50 bg-card/80 backdrop-blur-sm border border-border"
+            className="md:hidden fixed top-3 left-3 z-50 bg-card/80 backdrop-blur-sm border border-border print:hidden"
           >
             <Menu className="h-5 w-5" />
             <span className="sr-only">Toggle menu</span>
@@ -236,7 +236,7 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "hidden md:flex flex-col h-screen bg-sidebar border-r border-sidebar-border transition-all duration-300",
+          "hidden md:flex flex-col h-screen bg-sidebar border-r border-sidebar-border transition-all duration-300 print:hidden",
           collapsed ? "w-16" : "w-64",
         )}
       >
