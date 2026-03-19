@@ -47,13 +47,15 @@ export default function JobsPage() {
   const getJobsByStatus = (status: JobStatus) => {
     const jobsForStatus = filteredJobs.filter((job) => job.status === status);
     
-    // 1. Pending Jobs: Sort by scheduled date (oldest first/soonest first)
+    // 1. Pending Jobs: Sort by scheduled date (soonest first)
     if (status === "PENDING") {
-      return [...jobsForStatus].sort(
-        (a, b) =>
-          new Date(a.scheduled_date!).getTime() -
-          new Date(b.scheduled_date!).getTime(),
-      );
+      return [...jobsForStatus]
+        .sort(
+          (a, b) =>
+            new Date(a.scheduled_date!).getTime() -
+            new Date(b.scheduled_date!).getTime(),
+        )
+        .slice(0, 5);
     }
 
     // 2. Delivered Jobs: Sort by actual delivery date (newest first)
