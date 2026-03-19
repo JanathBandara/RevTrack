@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { useFinanceData } from "@/hooks/useFinanceData";
+import { useMaxFinanceDate } from "@/hooks/useMaxFinanceDate";
 
 const statusConfig = {
   PENDING: {
@@ -89,6 +90,18 @@ function FinancesContent() {
     prevMonthDate.getMonth(),
     prevMonthDate.getFullYear()
   );
+  
+  const { maxDate, loading: maxDateLoading } = useMaxFinanceDate();
+
+  const isNextDisabled = useMemo(() => {
+    if (!maxDate) return false;
+    
+    // Convert current year/month and max year/month to a comparable number (YYYYMM)
+    const currentVal = year * 100 + month;
+    const maxVal = maxDate.year * 100 + maxDate.month;
+    
+    return currentVal >= maxVal;
+  }, [month, year, maxDate]);
 
   const navigateMonth = (direction: number) => {
     const newDate = new Date(year, month + direction, 1);
@@ -232,7 +245,13 @@ function FinancesContent() {
             <CalendarDays className="h-4 w-4 text-primary" />
             {monthName} {year}
           </div>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(1)}>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-8 w-8" 
+            onClick={() => navigateMonth(1)}
+            disabled={isNextDisabled || maxDateLoading}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
           <div className="w-[1px] h-4 bg-border mx-1" />
