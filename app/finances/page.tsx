@@ -139,7 +139,8 @@ function FinancesContent() {
 
       const pipeline = data.reduce((sum, job) => {
         const inv = job.invoice?.[0];
-        return (inv?.status === "UNPAID" && ["PENDING", "IN_PROGRESS", "WAITING_PARTS"].includes(job.status))
+        const isCompleted = ["COMPLETED", "DELIVERED", "CANCELLED"].includes(job.status);
+        return (inv?.status === "UNPAID" && !isCompleted)
           ? sum + (inv.total_amount || 0) : sum;
       }, 0);
 

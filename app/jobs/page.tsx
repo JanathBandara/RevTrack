@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { type JobStatus } from "@/lib/data";
 import { useAllJobs } from "@/hooks/useAllJobs";
+import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 
 const statusColumns: { status: JobStatus; label: string; color: string }[] = [
   { status: "PENDING", label: "Pending", color: "bg-chart-3" },
@@ -25,6 +26,7 @@ export default function JobsPage() {
   const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const { jobs: allJobs, loading, error } = useAllJobs();
+  const { settings: workshop } = useWorkshopSettings();
 
   const filterMonth = searchParams.get("month") ? parseInt(searchParams.get("month")!) : null;
   const filterYear = searchParams.get("year") ? parseInt(searchParams.get("year")!) : null;
@@ -193,6 +195,7 @@ export default function JobsPage() {
                               job={job}
                               vehicle={job.vehicle as any}
                               customer={(job as any).customer}
+                              workshopName={workshop?.shop_name}
                               variant="compact"
                             />
                           ))
@@ -216,6 +219,7 @@ export default function JobsPage() {
                   job={job}
                   vehicle={job.vehicle as any}
                   customer={(job as any).customer}
+                  workshopName={workshop?.shop_name}
                   variant="full"
                 />
               ))}

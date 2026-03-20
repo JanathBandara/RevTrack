@@ -24,7 +24,7 @@ export function useFinanceData(month?: number, year?: number) {
                     // Fetch jobs created in the month OR paid in the month
                     // Note: Supabase doesn't easily support cross-table OR in a single query for simple selects with relationships like this
                     // So we fetch both and merge
-                    const [paidJobs, completedJobs] = await Promise.all([
+                    const [paidJobs, completedJobs, createdJobs] = await Promise.all([
                         supabase
                             .from("job")
                             .select("*, vehicle(reg_number, make, model, customer(name)), invoice!inner(*, invoice_items(*))")
@@ -34,17 +34,24 @@ export function useFinanceData(month?: number, year?: number) {
                             .from("job")
                             .select("*, vehicle(reg_number, make, model, customer(name)), invoice(*, invoice_items(*))")
                             .gte("completed_date", startOfMonth)
-                            .lt("completed_date", endOfMonth)
+                            .lt("completed_date", endOfMonth),
+                        supabase
+                            .from("job")
+                            .select("*, vehicle(reg_number, make, model, customer(name)), invoice(*, invoice_items(*))")
+                            .gte("created_at", startOfMonth)
+                            .lt("created_at", endOfMonth)
                     ]);
 
                     if (paidJobs.error) throw paidJobs.error;
                     if (completedJobs.error) throw completedJobs.error;
+                    if (createdJobs.error) throw createdJobs.error;
 
                     // Merge and deduplicate
                     const allJobsIds = new Set();
                     const mergedJobs = [
                         ...(paidJobs.data || []),
-                        ...(completedJobs.data || [])
+                        ...(completedJobs.data || []),
+                        ...(createdJobs.data || [])
                     ].filter(job => {
                         if (allJobsIds.has(job.id)) return false;
                         allJobsIds.add(job.id);
