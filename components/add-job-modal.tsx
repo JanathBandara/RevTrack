@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VehicleCombobox } from "@/components/vehicle-combobox";
 import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 export function AddJobModal() {
   const [open, setOpen] = useState(false);
@@ -76,13 +78,24 @@ export function AddJobModal() {
     e.preventDefault();
 
     if (!selectedVehicleId) {
-      alert("Please select a vehicle");
+      toast.error("Please select a vehicle");
       return;
     }
 
-    if (!complaint || !scheduledDate) {
-      alert("Please fill in complaint and scheduled date");
+    if (!complaint || complaint.trim().length < 5) {
+      toast.error("Complaint must be at least 5 characters");
       return;
+    }
+
+    if (!scheduledDate) {
+      toast.error("Please select a scheduled date");
+      return;
+    }
+
+    const mileage = mileageIn ? parseInt(mileageIn) : 0;
+    if (mileageIn && (isNaN(mileage) || mileage < 0)) {
+        toast.error("Mileage cannot be negative");
+        return;
     }
 
     setLoading(true);

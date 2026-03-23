@@ -57,11 +57,35 @@ export default function OnboardingPage() {
         e.preventDefault();
 
         // Validation
-        if (
-            !fullName || !workshopName || !phone || !email || !address || !password ||
-            !confirmPassword
-        ) {
-            toast.error("Please fill in all mandatory fields");
+        if (!fullName || fullName.trim().length < 2) {
+            toast.error("Full Name must be at least 2 characters");
+            return;
+        }
+
+        if (!workshopName || workshopName.trim().length < 2) {
+            toast.error("Workshop Name must be at least 2 characters");
+            return;
+        }
+
+        const phoneRegex = /^\+?[\d\s\-()]{7,20}$/;
+        if (!phoneRegex.test(phone)) {
+            toast.error("Please enter a valid phone number");
+            return;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            toast.error("Please enter a valid email address");
+            return;
+        }
+
+        if (!address || address.trim().length < 5) {
+            toast.error("Address must be at least 5 characters");
+            return;
+        }
+
+        if (!password || !confirmPassword) {
+            toast.error("Password fields are mandatory");
             return;
         }
 

@@ -44,9 +44,23 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
   const [error, setError] = React.useState<string | null>(null);
 
   const handleCreateCustomer = async () => {
-    if (!customerName || !customerPhone || !customerEmail) {
-      alert("Please fill in all required customer fields");
+    if (!customerName || customerName.trim().length < 2) {
+      setError("Customer Name must be at least 2 characters");
       return;
+    }
+
+    const phoneRegex = /^\+?[\d\s\-()]{7,20}$/;
+    if (!phoneRegex.test(customerPhone)) {
+      setError("Please enter a valid phone number");
+      return;
+    }
+
+    if (customerEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(customerEmail)) {
+        setError("Please enter a valid email address");
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -91,8 +105,26 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
   };
 
   const handleCreateVehicle = async () => {
-    if (!vehicleRegNumber || !vehicleMake || !vehicleModel || !vehicleYear) {
-      alert("Please fill in all required vehicle fields");
+    if (!vehicleRegNumber || vehicleRegNumber.trim().length < 3) {
+      setError("Registration Number is required (min 3 chars)");
+      return;
+    }
+
+    if (!vehicleMake || !vehicleModel) {
+      setError("Make and Model are required");
+      return;
+    }
+
+    const year = parseInt(vehicleYear);
+    const currentYear = new Date().getFullYear();
+    if (isNaN(year) || year < 1900 || year > currentYear + 1) {
+      setError(`Please enter a valid year (1900-${currentYear + 1})`);
+      return;
+    }
+
+    const mileage = parseInt(vehicleMileage);
+    if (vehicleMileage && (isNaN(mileage) || mileage < 0)) {
+      setError("Mileage cannot be negative");
       return;
     }
 

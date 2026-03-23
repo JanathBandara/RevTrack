@@ -70,16 +70,30 @@ export function CustomerDetailsModal({
   }, [customer]);
 
   const handleSaveEdit = async () => {
-    if (!customer) return;
-    if (!editName || !editPhone || !editEmail) {
-      alert("Please fill in all required fields");
+    if (!editName || editName.trim().length < 2) {
+      setError("Customer Name must be at least 2 characters");
       return;
+    }
+
+    const phoneRegex = /^\+?[\d\s\-()]{7,20}$/;
+    if (!phoneRegex.test(editPhone)) {
+      setError("Please enter a valid phone number");
+      return;
+    }
+
+    if (editEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(editEmail)) {
+        setError("Please enter a valid email address");
+        return;
+      }
     }
 
     setIsSaving(true);
     setError(null);
 
     try {
+      if (!customer) throw new Error("Customer reference missing");
       const { error } = await supabase
         .from("customer")
         .update({
@@ -128,12 +142,26 @@ export function CustomerDetailsModal({
   };
 
   const handleAddVehicle = async () => {
-    if (!customer) return;
-    if (
-      !newVehicleRegNumber || !newVehicleMake || !newVehicleModel ||
-      !newVehicleYear
-    ) {
-      alert("Please fill in all required vehicle fields");
+    if (!newVehicleRegNumber || newVehicleRegNumber.trim().length < 3) {
+      setError("Registration Number is required (min 3 chars)");
+      return;
+    }
+
+    if (!newVehicleMake || !newVehicleModel) {
+      setError("Make and Model are required");
+      return;
+    }
+
+    const year = parseInt(newVehicleYear);
+    const currentYear = new Date().getFullYear();
+    if (isNaN(year) || year < 1900 || year > currentYear + 1) {
+      setError(`Please enter a valid year (1900-${currentYear + 1})`);
+      return;
+    }
+
+    const mileage = parseInt(newVehicleMileage);
+    if (newVehicleMileage && (isNaN(mileage) || mileage < 0)) {
+      setError("Mileage cannot be negative");
       return;
     }
 

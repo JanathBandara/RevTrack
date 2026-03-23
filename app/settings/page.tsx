@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { Loader2, Upload, Store, MapPin, Phone, Mail, FileText, Image as ImageIcon, Sun, Moon, Monitor, Palette } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
   const { settings, loading: settingsLoading } = useWorkshopSettings();
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   const [phone, setPhone] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [invoiceMessage, setInvoiceMessage] = useState("");
+  const [taxRate, setTaxRate] = useState<number>(0);
 
   // Track original values for "Discard" and "isDirty" logic
   const [originalValues, setOriginalValues] = useState({
@@ -35,6 +37,7 @@ export default function SettingsPage() {
     phone: "",
     logoUrl: null as string | null,
     invoiceMessage: "",
+    taxRate: 0,
   });
 
   const DEFAULT_INVOICE_MESSAGE = "Thank you for choosing our services. Please ensure payment is made within 7 days. For any queries regarding this invoice, please contact us.";
@@ -47,12 +50,14 @@ export default function SettingsPage() {
         phone: settings.phone || "",
         logoUrl: settings.logo_url || null,
         invoiceMessage: settings.invoice_message || DEFAULT_INVOICE_MESSAGE,
+        taxRate: settings.tax_rate || 0,
       };
       setShopName(vals.shopName);
       setAddress(vals.address);
       setPhone(vals.phone);
       setLogoUrl(vals.logoUrl);
       setInvoiceMessage(vals.invoiceMessage);
+      setTaxRate(vals.taxRate);
       setOriginalValues(vals);
     }
   }, [settings]);
@@ -63,7 +68,8 @@ export default function SettingsPage() {
     address !== originalValues.address ||
     phone !== originalValues.phone ||
     logoUrl !== originalValues.logoUrl ||
-    invoiceMessage !== originalValues.invoiceMessage;
+    invoiceMessage !== originalValues.invoiceMessage ||
+    taxRate !== originalValues.taxRate;
 
   // Browser-level Unsaved Changes Guard
   useEffect(() => {
@@ -144,7 +150,39 @@ export default function SettingsPage() {
         }
       }
 
-      // 2. Update workshop_settings
+      // 2. Validation
+      if (!shopName || shopName.trim().length < 2) {
+        toast.error("Workshop Name must be at least 2 characters");
+        setLoading(false);
+        return;
+      }
+
+      if (!address || address.trim().length < 5) {
+        toast.error("Address must be at least 5 characters");
+        setLoading(false);
+        return;
+      }
+
+      const phoneRegex = /^\+?[\d\s\-()]{7,20}$/;
+      if (!phoneRegex.test(phone)) {
+        toast.error("Please enter a valid phone number");
+        setLoading(false);
+        return;
+      }
+
+      if (taxRate < 0 || taxRate > 100) {
+        toast.error("Tax Rate must be between 0 and 100");
+        setLoading(false);
+        return;
+      }
+
+      if (invoiceMessage.length > 2000) {
+        toast.error("Invoice Footer message is too long (max 2000 chars)");
+        setLoading(false);
+        return;
+      }
+
+      // 3. Update workshop_settings
       const { error: settingsError } = await supabase
         .from("workshop_settings")
         .update({
@@ -153,6 +191,7 @@ export default function SettingsPage() {
           phone,
           logo_url: logoUrl,
           invoice_message: invoiceMessage,
+          tax_rate: taxRate,
         })
         .eq("id", settings.id);
 
@@ -186,6 +225,7 @@ export default function SettingsPage() {
         phone,
         logoUrl,
         invoiceMessage,
+        taxRate,
       });
 
       // We still might want a reload to update the Layout (Sidebar Logo/Name)
@@ -207,6 +247,7 @@ export default function SettingsPage() {
     setPhone(originalValues.phone);
     setLogoUrl(originalValues.logoUrl);
     setInvoiceMessage(originalValues.invoiceMessage);
+    setTaxRate(originalValues.taxRate);
     toast.info("Changes discarded");
   };
 
@@ -223,10 +264,17 @@ export default function SettingsPage() {
   return (
     <WorkshopLayout>
       <div className="max-w-4xl mx-auto space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Workshop Settings</h1>
-          <p className="text-muted-foreground mt-2">Manage your business profile and invoice preferences.</p>
-        </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Workshop Settings</h1>
+              <p className="text-muted-foreground mt-2">Manage your business profile and invoice preferences.</p>
+            </div>
+            {isDirty && (
+              <div className="bg-primary/10 text-primary border border-primary/20 px-3 py-1 rounded-full text-xs font-bold uppercase animate-pulse">
+                Unsaved Changes
+              </div>
+            )}
+          </div>
 
         <div className="grid gap-8">
           {/* General Section */}
@@ -394,6 +442,27 @@ export default function SettingsPage() {
                 />
                 <p className="text-xs text-muted-foreground"> This message will appear as the "Terms & Conditions" or "Footer" on your PDFs.</p>
               </div>
+
+              <Separator />
+
+              <div className="space-y-2">
+                <Label htmlFor="taxRate">Default Tax Rate (%)</Label>
+                <div className="flex items-center gap-2 max-w-[120px]">
+                  <Input 
+                    id="taxRate" 
+                    type="number" 
+                    value={taxRate} 
+                    onChange={(e) => setTaxRate(Number(e.target.value))}
+                    min="0"
+                    max="100"
+                    step="0.01"
+                  />
+                  <span className="text-sm font-medium">%</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Default tax applied to new invoices.
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -460,7 +529,10 @@ export default function SettingsPage() {
                   <Button 
                     onClick={handleSave} 
                     disabled={loading || uploading || !isDirty} 
-                    className="px-8 shadow-lg shadow-primary/20"
+                    className={cn(
+                      "px-8 shadow-lg transition-all duration-300",
+                      isDirty ? "shadow-primary/40 scale-105" : "shadow-primary/20"
+                    )}
                   >
                     {loading || uploading ? (
                       <>

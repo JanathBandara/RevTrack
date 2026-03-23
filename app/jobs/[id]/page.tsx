@@ -215,6 +215,27 @@ export default function JobDetailPage() {
   }, [job]);
 
   const handleSave = async () => {
+    // Validation
+    if (mechanicNotes.length > 5000) {
+      toast.error("Mechanic notes are too long (max 5000 characters)");
+      return false;
+    }
+
+    for (const item of invoiceItemsList) {
+      if (!item.description || item.description.trim().length === 0) {
+        toast.error("All invoice items must have a description");
+        return false;
+      }
+      if (item.quantity < 1) {
+        toast.error(`Invalid quantity for ${item.description || "item"}`);
+        return false;
+      }
+      if (item.unit_price < 0) {
+        toast.error(`Invalid price for ${item.description || "item"}`);
+        return false;
+      }
+    }
+
     try {
       setIsSaving(true);
 
