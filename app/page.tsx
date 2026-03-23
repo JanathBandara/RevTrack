@@ -3,7 +3,7 @@ import { WorkshopLayout } from "@/components/workshop-layout";
 import { StatCard } from "@/components/stat-card";
 import { PriorityQueueList } from "@/components/priority-queue-list";
 
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatNumber } from "@/lib/formatters";
 import { createClient, getWorkshopContext } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -74,17 +74,17 @@ export default async function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="Today's Appointments"
-            value={todaysAppointmentsCount}
+            value={formatNumber(todaysAppointmentsCount)}
             icon={<Clock className="h-5 w-5" />}
           />
           <StatCard
             title="Ongoing Repairs"
-            value={ongoingRepairsCount}
+            value={formatNumber(ongoingRepairsCount)}
             icon={<Wrench className="h-5 w-5" />}
           />
           <StatCard
             title="Active Jobs"
-            value={activeJobsCount}
+            value={formatNumber(activeJobsCount)}
             icon={<Car className="h-5 w-5" />}
           />
           <StatCard

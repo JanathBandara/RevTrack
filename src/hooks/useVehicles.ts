@@ -14,9 +14,30 @@ export function useVehicles() {
     useEffect(() => {
         async function fetchVehicles() {
             try {
+                // 1. Get authenticated user
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    setLoading(false);
+                    return;
+                }
+
+                // 2. Fetch profile to get workshop_id
+                const { data: profile } = await supabase
+                    .from("profiles")
+                    .select("workshop_id")
+                    .eq("id", user.id)
+                    .single();
+
+                if (!profile || !profile.workshop_id) {
+                    setLoading(false);
+                    return;
+                }
+
+                // 3. Fetch vehicles filtered by workshop_id
                 const { data, error } = await supabase
                     .from("vehicle")
                     .select("*, customer(*)")
+                    .eq("workshop_id", profile.workshop_id)
                     .order("reg_number", { ascending: true });
 
                 if (error) {

@@ -17,12 +17,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VehicleCombobox } from "@/components/vehicle-combobox";
 import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 
 export function AddJobModal() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [workshopId, setWorkshopId] = useState<number | null>(null);
 
   // Job fields
   const [complaint, setComplaint] = useState("");
@@ -31,9 +34,22 @@ export function AddJobModal() {
 
   useEffect(() => {
     async function fetchVehicles() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workshop_id")
+        .eq("id", user.id)
+        .single();
+        
+      if (!profile?.workshop_id) return;
+      setWorkshopId(profile.workshop_id);
+
       const { data, error } = await supabase
         .from("vehicle")
         .select("id, reg_number, make, model, current_mileage, customer(name)")
+        .eq("workshop_id", profile.workshop_id)
         .order("reg_number");
 
       if (error) {
@@ -62,13 +78,24 @@ export function AddJobModal() {
     e.preventDefault();
 
     if (!selectedVehicleId) {
-      alert("Please select a vehicle");
+      toast.error("Please select a vehicle");
       return;
     }
 
-    if (!complaint || !scheduledDate) {
-      alert("Please fill in complaint and scheduled date");
+    if (!complaint || complaint.trim().length < 5) {
+      toast.error("Complaint must be at least 5 characters");
       return;
+    }
+
+    if (!scheduledDate) {
+      toast.error("Please select a scheduled date");
+      return;
+    }
+
+    const mileage = mileageIn ? parseInt(mileageIn) : 0;
+    if (mileageIn && (isNaN(mileage) || mileage < 0)) {
+        toast.error("Mileage cannot be negative");
+        return;
     }
 
     setLoading(true);
@@ -83,6 +110,7 @@ export function AddJobModal() {
       const { data: newJob, error: jobError } = await supabase
         .from("job")
         .insert({
+          workshop_id: workshopId,
           vehicle_id: selectedVehicleId,
           complaint,
           scheduled_date: scheduledDate,
@@ -98,6 +126,7 @@ export function AddJobModal() {
       const { error: invoiceError } = await supabase
         .from("invoice")
         .insert({
+          workshop_id: workshopId,
           job_id: newJob.id,
           status: "UNPAID",
           total_amount: 0,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Car, Clock, User } from "lucide-react";
+import { Car, Clock, User, Share2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ interface JobCardProps {
   vehicle?: Vehicle;
   customer?: Customer;
   variant?: "compact" | "full";
+  workshopName?: string | null;
 }
 
 function formatDate(date: Date): string {
@@ -58,7 +59,7 @@ function formatDate(date: Date): string {
 }
 
 export function JobCard(
-  { job, vehicle, customer, variant = "full" }: JobCardProps,
+  { job, vehicle, customer, variant = "full", workshopName }: JobCardProps,
 ) {
   const status = statusConfig[job.status];
   const isOverdue = new Date(job.scheduled_date) < new Date() &&
@@ -99,7 +100,7 @@ export function JobCard(
                 <span className="font-mono">{vehicle.reg_number}</span>
                 <span className="text-muted-foreground/50">|</span>
                 <span className="font-mono text-primary">
-                  #{job.job_number}
+                  {job.job_number}
                 </span>
               </div>
             )}
@@ -114,12 +115,41 @@ export function JobCard(
 
             {/* Footer */}
             <div className="flex items-center justify-between pt-1">
-              <Badge
-                variant="outline"
-                className={cn("text-[10px] font-medium", status.className)}
-              >
-                {status.label}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className={cn("text-[10px] font-medium", status.className)}
+                >
+                  {status.label}
+                </Badge>
+                {["COMPLETED", "DELIVERED"].includes(job.status) && (
+                  <div
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const baseUrl = window.location.origin;
+                      const publicLink = `${baseUrl}/public/invoice/${job.id}`;
+                      const text = `Hello ${customer?.name || "Customer"}, your ${vehicle?.model || "vehicle"} is ready at ${workshopName || "our workshop"}. You can view and download your invoice here:`;
+
+                      if (navigator.share) {
+                        navigator.share({
+                          title: `Invoice ${job.job_number}`,
+                          text: text,
+                          url: publicLink,
+                        }).catch(console.error);
+                      } else {
+                        const fullMessage = `${text} ${publicLink}. Thank you for your business!`;
+                        const encodedMessage = encodeURIComponent(fullMessage);
+                        window.open(`https://wa.me/?text=${encodedMessage}`, "_blank");
+                      }
+                    }}
+                    className="p-1 rounded-full hover:bg-emerald-500/20 text-emerald-500 transition-colors"
+                    title="Share Invoice"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                  </div>
+                )}
+              </div>
               <div
                 className={cn(
                   "flex items-center gap-1 text-[10px] font-medium",

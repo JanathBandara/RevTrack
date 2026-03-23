@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,26 +16,52 @@ import {
 import { toast } from "sonner";
 import { Chrome, Loader2, Mail } from "lucide-react";
 
-export default function LoginPage() {
+function LoginContent() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [isEmailLoading, setIsEmailLoading] = useState(false);
     const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+    const searchParams = useSearchParams();
+    const router = useRouter();
 
     const supabase = createClient();
 
+    const error = searchParams.get('error');
+
+    useEffect(() => {
+        console.log("Current error param:", error); // Check your browser console!
+        if (error === 'access_denied') {
+            toast.error("Access Denied: Your account has not been invited.", {
+                duration: 5000,
+            });
+        }
+    }, [error]);
+
     const handleGoogleLogin = async () => {
         setIsGoogleLoading(true);
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-                redirectTo: `${window.location.origin}/auth/callback`,
-            },
-        });
+        try {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                    redirectTo: `${window.location.origin}/auth/callback`,
+                    queryParams: {
+                        prompt: 'select_account',
+                        ...(email ? { login_hint: email } : {})
+                    }
+                },
+            });
 
-        if (error) {
-            toast.error("Could not authenticate with Google");
-            setIsGoogleLoading(false);
+            if (error) {
+                if (error.message.includes("Signups not allowed") || error.message.includes("not found")) {
+                    router.push('/login?error=access_denied');
+                } else {
+                    toast.error("Could not authenticate with Google: " + error.message);
+                }
+                setIsGoogleLoading(false);
+            }
+        } catch (err: any) {
+             toast.error("An unexpected error occurred during Google sign-in.");
+             setIsGoogleLoading(false);
         }
     };
 
@@ -51,7 +78,8 @@ export default function LoginPage() {
             toast.error(error.message || "Invalid login credentials");
             setIsEmailLoading(false);
         } else {
-            window.location.href = "/";
+            router.refresh();
+            router.push("/");
         }
     };
 
@@ -136,5 +164,17 @@ export default function LoginPage() {
                 </CardContent>
             </Card>
         </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4 md:p-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        }>
+            <LoginContent />
+        </Suspense>
     );
 }

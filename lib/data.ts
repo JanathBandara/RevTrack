@@ -42,7 +42,7 @@ export interface Job {
   mileage_in: number;
   scheduled_date: Date;
   mechanic_notes: string;
-  job_number: number;
+  job_number: string;
   completed_date: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -54,6 +54,7 @@ export interface Invoice {
   job_id: string;
   status: InvoiceStatus;
   total_amount: number;
+  discount_amount: number;
   payment_method: PaymentMethod | null;
   created_at: Date;
 }
@@ -65,6 +66,7 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   unit_price: number;
+  unit_cost: number;
   type: InvoiceItemType;
 }
 
@@ -183,7 +185,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes:
       "Found minor valve cover leak. Recommended replacement. Customer approved additional repair.",
-    job_number: 1001,
+    job_number: "JOB-1001",
     completed_date: null,
     created_at: new Date("2026-01-25"),
     updated_at: new Date("2026-01-27"),
@@ -198,7 +200,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-28"),
     mechanic_notes:
       "Rotors are within spec, no replacement needed. Waiting for premium brake pads - ETA tomorrow.",
-    job_number: 1002,
+    job_number: "JOB-1002",
     completed_date: null,
     created_at: new Date("2026-01-24"),
     updated_at: new Date("2026-01-26"),
@@ -212,7 +214,7 @@ export const jobs: Job[] = [
     mileage_in: 28000,
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes: "",
-    job_number: 1003,
+    job_number: "JOB-1003",
     completed_date: null,
     created_at: new Date("2026-01-26"),
     updated_at: new Date("2026-01-26"),
@@ -227,7 +229,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-23"),
     mechanic_notes:
       "All tires rotated and balanced. Front left showing early wear - recommended alignment check in 3 months.",
-    job_number: 1004,
+    job_number: "JOB-1004",
     completed_date: null,
     created_at: new Date("2026-01-22"),
     updated_at: new Date("2026-01-23"),
@@ -241,7 +243,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-27"),
     mechanic_notes:
       "Old fluid very dark - good call on the service. Installing new filter now.",
-    job_number: 1005,
+    job_number: "JOB-1005",
     completed_date: null,
     created_at: new Date("2026-01-26"),
     updated_at: new Date("2026-01-27"),
@@ -255,7 +257,7 @@ export const jobs: Job[] = [
     mileage_in: 8000,
     scheduled_date: new Date("2026-01-29"),
     mechanic_notes: "",
-    job_number: 1006,
+    job_number: "JOB-1006",
     completed_date: null,
     created_at: new Date("2026-01-27"),
     updated_at: new Date("2026-01-27"),
@@ -269,7 +271,7 @@ export const jobs: Job[] = [
     mileage_in: 62500,
     scheduled_date: new Date("2026-01-30"),
     mechanic_notes: "",
-    job_number: 1007,
+    job_number: "JOB-1007",
     completed_date: null,
     created_at: new Date("2026-01-27"),
     updated_at: new Date("2026-01-27"),
@@ -283,7 +285,7 @@ export const jobs: Job[] = [
     scheduled_date: new Date("2026-01-26"),
     mechanic_notes:
       "Replaced O2 sensor. CEL cleared. Test drive complete, no issues.",
-    job_number: 1008,
+    job_number: "JOB-1008",
     completed_date: null,
     created_at: new Date("2026-01-24"),
     updated_at: new Date("2026-01-26"),
@@ -297,6 +299,7 @@ export const invoices: Invoice[] = [
     job_id: "job-1",
     status: "UNPAID",
     total_amount: 363.92,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-25"),
   },
@@ -305,6 +308,7 @@ export const invoices: Invoice[] = [
     job_id: "job-2",
     status: "UNPAID",
     total_amount: 335.97,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-24"),
   },
@@ -313,6 +317,7 @@ export const invoices: Invoice[] = [
     job_id: "job-3",
     status: "UNPAID",
     total_amount: 89.99,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-26"),
   },
@@ -321,6 +326,7 @@ export const invoices: Invoice[] = [
     job_id: "job-4",
     status: "PAID",
     total_amount: 89.99,
+    discount_amount: 0,
     payment_method: "CARD",
     created_at: new Date("2026-01-22"),
   },
@@ -329,6 +335,7 @@ export const invoices: Invoice[] = [
     job_id: "job-5",
     status: "UNPAID",
     total_amount: 419.88,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-26"),
   },
@@ -337,6 +344,7 @@ export const invoices: Invoice[] = [
     job_id: "job-6",
     status: "UNPAID",
     total_amount: 149.99,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-27"),
   },
@@ -345,6 +353,7 @@ export const invoices: Invoice[] = [
     job_id: "job-7",
     status: "UNPAID",
     total_amount: 75.0,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-27"),
   },
@@ -353,6 +362,7 @@ export const invoices: Invoice[] = [
     job_id: "job-8",
     status: "UNPAID",
     total_amount: 245.0,
+    discount_amount: 0,
     payment_method: null,
     created_at: new Date("2026-01-24"),
   },
@@ -367,6 +377,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Full Synthetic Oil (5W-30)",
     quantity: 5,
     unit_price: 12.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -375,6 +386,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Oil Filter",
     quantity: 1,
     unit_price: 18.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -383,6 +395,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Valve Cover Gasket",
     quantity: 1,
     unit_price: 45.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -391,6 +404,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Oil Change Labor",
     quantity: 1,
     unit_price: 49.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   {
@@ -399,6 +413,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Valve Cover Gasket Replacement",
     quantity: 2,
     unit_price: 85.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 2 - Brake Pads
@@ -408,6 +423,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Front)",
     quantity: 1,
     unit_price: 89.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -416,6 +432,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Premium Brake Pads (Rear)",
     quantity: 1,
     unit_price: 79.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -424,6 +441,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Brake Fluid",
     quantity: 1,
     unit_price: 15.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -432,6 +450,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Brake Pad Installation Labor",
     quantity: 2,
     unit_price: 75.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 3 - AC Diagnostic
@@ -441,6 +460,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "AC System Diagnostic",
     quantity: 1,
     unit_price: 89.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 4 - Tire Rotation
@@ -450,6 +470,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Tire Rotation",
     quantity: 1,
     unit_price: 29.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   {
@@ -458,6 +479,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Wheel Balancing (4 wheels)",
     quantity: 4,
     unit_price: 15.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 5 - Transmission Service
@@ -467,6 +489,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Fluid (ATF)",
     quantity: 12,
     unit_price: 8.99,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -475,6 +498,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Filter",
     quantity: 1,
     unit_price: 35.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -483,6 +507,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Gasket",
     quantity: 1,
     unit_price: 22.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -491,6 +516,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Transmission Service Labor",
     quantity: 3,
     unit_price: 85.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 6 - Battery Diagnostic
@@ -500,6 +526,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "EV Battery Diagnostic",
     quantity: 1,
     unit_price: 149.99,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 7 - Suspension Inspection
@@ -509,6 +536,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Suspension Diagnostic",
     quantity: 1,
     unit_price: 75.0,
+    unit_cost: 0,
     type: "LABOR",
   },
   // Job 8 - Check Engine Light
@@ -518,6 +546,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "O2 Sensor",
     quantity: 1,
     unit_price: 125.0,
+    unit_cost: 0,
     type: "PART",
   },
   {
@@ -526,6 +555,7 @@ export const invoiceItems: InvoiceItem[] = [
     description: "Diagnostic + O2 Sensor Replacement",
     quantity: 1,
     unit_price: 120.0,
+    unit_cost: 0,
     type: "LABOR",
   },
 ];

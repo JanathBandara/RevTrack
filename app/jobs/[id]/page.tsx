@@ -20,6 +20,7 @@ import {
   User,
   Wrench,
   XCircle,
+  Share2,
 } from "lucide-react";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,12 +60,14 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { useJobDetail } from "@/hooks/useJobDetail";
+import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
 import {
   type InvoiceItem,
   type InvoiceItemType,
   type InvoiceStatus,
   type JobStatus,
 } from "@/lib/data";
+import { InvoiceComponent } from "@/components/invoice-component";
 
 const statusConfig: Record<
   JobStatus,
@@ -96,7 +99,7 @@ const statusConfig: Record<
   },
 };
 
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatNumber } from "@/lib/formatters";
 
 function formatDate(dateValue: string | Date | null | undefined): string {
   if (!dateValue) return "Not Scheduled"; // Catch null or undefined
@@ -119,11 +122,13 @@ export default function JobDetailPage() {
   const id = params.id as string;
 
   const { job, loading, error, refreshJob } = useJobDetail(id);
+  const { settings: workshop } = useWorkshopSettings();
   const printRef = useRef<HTMLDivElement>(null);
 
   // Editable state
   const [mechanicNotes, setMechanicNotes] = useState("");
   const [invoiceItemsList, setInvoiceItemsList] = useState<InvoiceItem[]>([]);
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [currentStatus, setCurrentStatus] = useState<JobStatus>("PENDING");
   const [invoiceStatus, setInvoiceStatus] = useState<InvoiceStatus>("UNPAID");
   const [isSaving, setIsSaving] = useState(false);
@@ -147,6 +152,7 @@ export default function JobDetailPage() {
       "UNPAID";
 
     const invStatusChanged = invoiceStatus !== originalInvStatus;
+    const discountChanged = discountAmount !== (job.invoice && job.invoice[0]?.discount_amount || 0);
 
     if (invoiceItemsList.length !== originalInvItems.length) {
       invItemsChanged = true;
@@ -166,7 +172,7 @@ export default function JobDetailPage() {
       }
     }
 
-    return notesChanged || statusChanged || invItemsChanged || invStatusChanged;
+    return notesChanged || statusChanged || invItemsChanged || invStatusChanged || discountChanged;
   }, [
     job,
     mechanicNotes,
@@ -199,16 +205,51 @@ export default function JobDetailPage() {
       if (job.invoice && job.invoice.length > 0) {
         setInvoiceItemsList(job.invoice[0].invoice_items || []);
         setInvoiceStatus(job.invoice[0].status);
+        setDiscountAmount(job.invoice[0].discount_amount || 0);
       } else {
         setInvoiceItemsList([]);
         setInvoiceStatus("UNPAID");
+        setDiscountAmount(0);
       }
     }
   }, [job]);
 
   const handleSave = async () => {
+    // Validation
+    if (mechanicNotes.length > 5000) {
+      toast.error("Mechanic notes are too long (max 5000 characters)");
+      return false;
+    }
+
+    for (const item of invoiceItemsList) {
+      if (!item.description || item.description.trim().length === 0) {
+        toast.error("All invoice items must have a description");
+        return false;
+      }
+      if (item.quantity < 1) {
+        toast.error(`Invalid quantity for ${item.description || "item"}`);
+        return false;
+      }
+      if (item.unit_price < 0) {
+        toast.error(`Invalid price for ${item.description || "item"}`);
+        return false;
+      }
+    }
+
     try {
       setIsSaving(true);
+
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workshop_id")
+        .eq("id", user.id)
+        .single();
+        
+      if (!profile?.workshop_id) throw new Error("Workshop context not found");
+      const workshopId = profile.workshop_id;
 
       // 1. Update Job Details
       const updateData: any = {
@@ -242,13 +283,14 @@ export default function JobDetailPage() {
       if (existingInvoices && existingInvoices.length > 0) {
         invoiceId = existingInvoices[0].id;
       } else {
-        // Create new invoice
         const { data: newInvoice, error: createInvoiceError } = await supabase
           .from("invoice")
           .insert({
+            workshop_id: workshopId,
             job_id: id,
             status: invoiceStatus,
             total_amount: 0,
+            discount_amount: discountAmount,
           })
           .select()
           .single();
@@ -273,6 +315,7 @@ export default function JobDetailPage() {
           const { id: _oldId, ...rest } = item;
           return {
             ...rest,
+            workshop_id: workshopId,
             invoice_id: invoiceId,
             type: item.type, // types now match
           };
@@ -291,6 +334,7 @@ export default function JobDetailPage() {
         .from("invoice")
         .update({
           total_amount: totalAmount,
+          discount_amount: discountAmount,
           status: invoiceStatus,
         })
         .eq("id", invoiceId);
@@ -353,11 +397,13 @@ export default function JobDetailPage() {
   const customer = vehicle?.customer;
   const status = statusConfig[currentStatus];
 
-  const calculateTotal = () =>
+  const calculateSubtotal = () =>
     invoiceItemsList.reduce(
       (sum, item) => sum + item.quantity * item.unit_price,
       0,
     );
+
+  const calculateTotal = () => Math.max(0, calculateSubtotal() - discountAmount);
 
   const partsTotal = invoiceItemsList
     .filter((item) => item.type === "PART")
@@ -375,6 +421,7 @@ export default function JobDetailPage() {
       description: "",
       quantity: 1,
       unit_price: 0,
+      unit_cost: 0,
       type: "LABOR",
     };
     setInvoiceItemsList([...invoiceItemsList, newItem]);
@@ -385,11 +432,26 @@ export default function JobDetailPage() {
     field: keyof InvoiceItem,
     value: string | number,
   ) => {
-    setInvoiceItemsList(
-      invoiceItemsList.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      ),
-    );
+    const updatedList = invoiceItemsList.map((item) => {
+      if (item.id === id) {
+        const updatedItem = { ...item, [field]: value };
+
+        // Notify if cost exceeds price for Part items
+        if (updatedItem.type === "PART") {
+          const cost = updatedItem.unit_cost || 0;
+          const price = updatedItem.unit_price || 0;
+          if (cost > price && (field === "unit_cost" || field === "unit_price")) {
+            toast.warning(`Loss Warning: Purchase cost ($${cost}) is higher than selling price ($${price}) for this part.`, {
+              duration: 4000,
+              id: `margin-warning-${id}`, // Prevent duplicate toasts for same item
+            });
+          }
+        }
+        return updatedItem;
+      }
+      return item;
+    });
+    setInvoiceItemsList(updatedList);
   };
 
   const removeInvoiceItem = (id: string) => {
@@ -397,106 +459,55 @@ export default function JobDetailPage() {
   };
 
   const handlePrint = () => {
+    // Smart file naming for PDF
+    const originalTitle = document.title;
+    const jobNumber = job.job_number;
+    const make = vehicle?.make || "";
+    const model = vehicle?.model || "";
+    document.title = `Invoice_${jobNumber}_${make}_${model}`.replace(/\s+/g, "_");
+
     window.print();
+
+    // Restore title after a short delay so the print job captures it but it's restored for the UI
+    setTimeout(() => {
+      document.title = originalTitle;
+    }, 1000);
+  };
+
+  const handleShare = async () => {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+    const publicLink = `${baseUrl}/public/invoice/${id}`;
+    const text = `Hello ${customer?.name || "Customer"}, your ${vehicle?.model || "vehicle"} is ready at ${workshop?.shop_name || "our workshop"}. You can view and download your invoice here:`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Invoice ${job.job_number}`,
+          text: text,
+          url: publicLink,
+        });
+      } catch (err) {
+        console.error("Error sharing:", err);
+      }
+    } else {
+      const fullMessage = `${text} ${publicLink}. Thank you for your business!`;
+      const encodedMessage = encodeURIComponent(fullMessage);
+      window.open(`https://wa.me/?text=${encodedMessage}`, "_blank");
+    }
   };
 
   return (
     <WorkshopLayout>
       {/* Print-only invoice */}
-      <div className="hidden print:block print:p-8" ref={printRef}>
-        <div className="max-w-2xl mx-auto">
-          <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold">AutoShop Pro</h1>
-            <p className="text-sm text-gray-600">Workshop Invoice</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 mb-8 text-sm">
-            <div>
-              <h3 className="font-semibold mb-2">Customer</h3>
-              <p>{customer?.name}</p>
-              <p>{customer?.phone}</p>
-              <p>{customer?.email}</p>
-            </div>
-            <div>
-              <h3 className="font-semibold mb-2">Vehicle</h3>
-              <p>
-                {vehicle?.year} {vehicle?.make} {vehicle?.model}
-              </p>
-              <p>Reg: {vehicle?.reg_number}</p>
-              <p>Mileage In: {job.mileage_in.toLocaleString()} mi</p>
-            </div>
-          </div>
-
-          <div className="mb-4">
-            <h3 className="font-semibold mb-2">Service Complaint</h3>
-            <p className="text-sm">{job.complaint}</p>
-          </div>
-
-          {mechanicNotes && (
-            <div className="mb-4">
-              <h3 className="font-semibold mb-2">Mechanic Notes</h3>
-              <p className="text-sm">{mechanicNotes}</p>
-            </div>
-          )}
-
-          <table className="w-full text-sm mb-4 border-collapse">
-            <thead>
-              <tr className="border-b-2 border-black">
-                <th className="text-left py-2">Description</th>
-                <th className="text-center py-2">Type</th>
-                <th className="text-center py-2">Qty</th>
-                <th className="text-right py-2">Unit Price</th>
-                <th className="text-right py-2">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoiceItemsList.map((item) => (
-                <tr key={item.id} className="border-b border-gray-300">
-                  <td className="py-2">{item.description}</td>
-                  <td className="text-center py-2">{item.type}</td>
-                  <td className="text-center py-2">{item.quantity}</td>
-                  <td className="text-right py-2">
-                    {formatCurrency(item.unit_price)}
-                  </td>
-                  <td className="text-right py-2">
-                    {formatCurrency(item.quantity * item.unit_price)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={4} className="text-right py-2">
-                  Parts Subtotal:
-                </td>
-                <td className="text-right py-2">
-                  {formatCurrency(partsTotal)}
-                </td>
-              </tr>
-              <tr>
-                <td colSpan={4} className="text-right py-2">
-                  Labor Subtotal:
-                </td>
-                <td className="text-right py-2">
-                  {formatCurrency(laborTotal)}
-                </td>
-              </tr>
-              <tr className="border-t-2 border-black font-bold">
-                <td colSpan={4} className="text-right py-2">
-                  Total:
-                </td>
-                <td className="text-right py-2">
-                  {formatCurrency(calculateTotal())}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-
-          <div className="text-center text-sm text-gray-600 mt-8">
-            <p>Thank you for your business!</p>
-            <p>Date: {formatDate(new Date())}</p>
-          </div>
-        </div>
+      <div className="hidden print:block" ref={printRef}>
+        <InvoiceComponent
+          job={job}
+          customer={customer as any}
+          vehicle={vehicle as any}
+          invoiceItems={invoiceItemsList}
+          discountAmount={discountAmount}
+          workshop={workshop}
+        />
       </div>
 
       {/* Screen content */}
@@ -524,7 +535,7 @@ export default function JobDetailPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl md:text-2xl font-bold text-foreground tracking-tight">
-                  Job #{job.job_number}
+                  Job {job.job_number}
                 </h1>
                 <Badge
                   variant="outline"
@@ -609,6 +620,17 @@ export default function JobDetailPage() {
                 <Printer className="h-4 w-4" />
                 Print Invoice
               </Button>
+
+              {["COMPLETED", "DELIVERED"].includes(currentStatus) && (
+                <Button
+                  size="sm"
+                  onClick={handleShare}
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white border-none"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Share Invoice
+                </Button>
+              )}
               {currentStatus === "PENDING" && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -735,14 +757,17 @@ export default function JobDetailPage() {
                         <TableHead className="text-muted-foreground font-semibold">
                           Description
                         </TableHead>
-                        <TableHead className="text-muted-foreground font-semibold w-[100px]">
+                        <TableHead className="text-muted-foreground font-semibold w-[80px]">
                           Type
                         </TableHead>
-                        <TableHead className="text-muted-foreground font-semibold w-[70px] text-center">
+                        <TableHead className="text-muted-foreground font-semibold w-[80px] text-center">
                           Qty
                         </TableHead>
+                        <TableHead className="text-muted-foreground font-semibold w-[100px] text-right font-mono text-[9px] uppercase tracking-tighter decoration-dotted underline underline-offset-4" title="Internal purchase cost for internal profit tracking only">
+                          Cost (Unit)
+                        </TableHead>
                         <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
-                          Unit Price
+                          Price (Unit)
                         </TableHead>
                         <TableHead className="text-muted-foreground font-semibold w-[100px] text-right">
                           Total
@@ -755,7 +780,7 @@ export default function JobDetailPage() {
                         ? (
                           <TableRow>
                             <TableCell
-                              colSpan={6}
+                              colSpan={7}
                               className="text-center text-muted-foreground py-8"
                             >
                               No items added yet. Click "Add Item" to start.
@@ -798,18 +823,50 @@ export default function JobDetailPage() {
                                 </Select>
                               </TableCell>
                               <TableCell>
-                                <Input
-                                  type="number"
-                                  min="1"
-                                  value={item.quantity}
-                                  onChange={(e) =>
-                                    updateInvoiceItem(
-                                      item.id,
-                                      "quantity",
-                                      Number.parseInt(e.target.value) || 1,
-                                    )}
-                                  className="bg-input border-border h-8 text-sm text-center"
-                                />
+                                {item.type === "PART" ? (
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      updateInvoiceItem(
+                                        item.id,
+                                        "quantity",
+                                        Number.parseInt(e.target.value) || 1,
+                                      )}
+                                    className="bg-input border-border h-8 text-sm text-center"
+                                  />
+                                ) : (
+                                  <div className="text-center text-muted-foreground/30 text-xs italic">
+                                    N/A
+                                  </div>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {item.type === "PART"
+                                  ? (
+                                    <Input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={item.unit_cost}
+                                      onChange={(e) =>
+                                        updateInvoiceItem(
+                                          item.id,
+                                          "unit_cost",
+                                          Number.parseFloat(e.target.value) ||
+                                            0,
+                                        )}
+                                      placeholder="Cost"
+                                      className="bg-input border-dashed border-muted-foreground/30 h-8 text-sm text-right focus-visible:ring-muted"
+                                      title="Purchase Cost (Internal use only)"
+                                    />
+                                  )
+                                  : (
+                                    <div className="text-right text-muted-foreground/30 text-xs italic pr-3">
+                                      N/A
+                                    </div>
+                                  )}
                               </TableCell>
                               <TableCell>
                                 <Input
@@ -850,7 +907,7 @@ export default function JobDetailPage() {
                       <TableFooter className="bg-muted/20">
                         <TableRow className="border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="text-right text-muted-foreground"
                           >
                             Parts Subtotal
@@ -862,7 +919,7 @@ export default function JobDetailPage() {
                         </TableRow>
                         <TableRow className="border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="text-right text-muted-foreground"
                           >
                             Labor Subtotal
@@ -872,12 +929,48 @@ export default function JobDetailPage() {
                           </TableCell>
                           <TableCell />
                         </TableRow>
+                        <TableRow className="border-border">
+                          <TableCell
+                            colSpan={5}
+                            className="text-right text-rose-600 italic font-semibold"
+                          >
+                            Labor Discount
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <span className="text-rose-600 font-medium">-</span>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={discountAmount}
+                                disabled={laborTotal === 0}
+                                onChange={(e) => {
+                                  let val = Number.parseFloat(e.target.value) || 0;
+                                  if (val > laborTotal) {
+                                    val = laborTotal;
+                                    toast.warning(`Discount capped at labor subtotal (${formatCurrency(laborTotal)})`, {
+                                      id: "discount-cap-warning",
+                                    });
+                                  }
+                                  setDiscountAmount(val);
+                                }}
+                                className={cn(
+                                  "bg-input focus-visible:ring-rose-500 h-8 w-24 text-sm text-right font-medium transition-colors",
+                                  laborTotal === 0 ? "border-muted opacity-50 cursor-not-allowed" : "border-rose-200 text-rose-600"
+                                )}
+                                title={laborTotal === 0 ? "Add a labor item first to apply a discount" : "Labor Discount"}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell />
+                        </TableRow>
                         <TableRow className="border-t-2 border-border">
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="text-right font-semibold text-card-foreground"
                           >
-                            Total Estimate
+                            Final Total
                           </TableCell>
                           <TableCell className="text-right font-bold text-lg text-primary">
                             {formatCurrency(calculateTotal())}
@@ -965,7 +1058,7 @@ export default function JobDetailPage() {
                       </p>
                       <p className="font-semibold text-card-foreground flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        {job.mileage_in.toLocaleString()} mi
+                        {formatNumber(job.mileage_in)} Km
                       </p>
                     </div>
                   </div>

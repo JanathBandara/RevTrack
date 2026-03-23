@@ -101,7 +101,7 @@ export interface Database {
                     scheduled_date: string | null;
                     completed_date: string | null;
                     mechanic_notes: string | null;
-                    job_number: number;
+                    job_number: string;
                 };
                 Insert: {
                     id?: string;
@@ -120,7 +120,7 @@ export interface Database {
                     scheduled_date?: string | null;
                     completed_date?: string | null;
                     mechanic_notes?: string | null;
-                    job_number?: number;
+                    job_number?: string;
                 };
                 Update: {
                     id?: string;
@@ -139,7 +139,7 @@ export interface Database {
                     scheduled_date?: string | null;
                     completed_date?: string | null;
                     mechanic_notes?: string | null;
-                    job_number?: number;
+                    job_number?: string;
                 };
                 Relationships: [
                     {
@@ -189,6 +189,7 @@ export interface Database {
             invoice_items: {
                 Row: {
                     id: string;
+                    workshop_id: number;
                     invoice_id: string;
                     description: string;
                     quantity: number | null;
@@ -197,6 +198,7 @@ export interface Database {
                 };
                 Insert: {
                     id?: string;
+                    workshop_id: number;
                     invoice_id: string;
                     description: string;
                     quantity?: number | null;
@@ -205,6 +207,7 @@ export interface Database {
                 };
                 Update: {
                     id?: string;
+                    workshop_id?: number;
                     invoice_id?: string;
                     description?: string;
                     quantity?: number | null;

@@ -25,30 +25,56 @@ export function useCustomers() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchCustomers() {
-      const { data, error } = await supabase
-        .from("customer")
-        .select(`
-          *,
-          vehicle (
-            id,
-            make,
-            model,
-            year,
-            reg_number,
-            current_mileage,
-            job ( status ) 
-          )
-        `)
-        .order("created_at", { ascending: false });
+        async function fetchCustomers() {
+            try {
+                // 1. Get authenticated user
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    setLoading(false);
+                    return;
+                }
 
-      if (error) {
-        console.error("Error fetching customers:", error);
-      } else {
-        setCustomers(data as any);
-      }
-      setLoading(false);
-    }
+                // 2. Fetch profile to get workshop_id
+                const { data: profile } = await supabase
+                    .from("profiles")
+                    .select("workshop_id")
+                    .eq("id", user.id)
+                    .single();
+
+                if (!profile || !profile.workshop_id) {
+                    setLoading(false);
+                    return;
+                }
+
+                // 3. Fetch customers filtered by workshop_id
+                const { data, error } = await supabase
+                    .from("customer")
+                    .select(`
+                        *,
+                        vehicle (
+                            id,
+                            make,
+                            model,
+                            year,
+                            reg_number,
+                            current_mileage,
+                            job ( status ) 
+                        )
+                    `)
+                    .eq("workshop_id", profile.workshop_id)
+                    .order("created_at", { ascending: false });
+
+                if (error) {
+                    console.error("Error fetching customers:", error);
+                } else {
+                    setCustomers(data as any);
+                }
+            } catch (err: any) {
+                console.error("Exception fetching customers:", err);
+            } finally {
+                setLoading(false);
+            }
+        }
 
     fetchCustomers();
   }, []);

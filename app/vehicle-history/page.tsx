@@ -264,7 +264,7 @@ export default function VehicleHistoryPage() {
                                         <div className="flex items-center gap-3 mb-2">
                                           <h3 className="font-semibold text-foreground">
                                             <span className="text-primary font-mono mr-2">
-                                              #{job.job_number}
+                                              {job.job_number}
                                             </span>
                                             {job.complaint?.substring(0, 60)}
                                             {job.complaint?.length > 60
