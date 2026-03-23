@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 
 export interface WorkshopSettings {
     id: number;
+    workshop_id: number;
     shop_name: string;
     logo_url: string | null;
     address: string | null;
@@ -46,7 +47,7 @@ export function useWorkshopSettings() {
                     .eq("workshop_id", profile.workshop_id)
                     .single();
 
-                setSettings(workshopSettings);
+                setSettings(workshopSettings as unknown as WorkshopSettings);
             } catch (error) {
                 console.error("Error fetching workshop settings:", error);
             } finally {

@@ -93,19 +93,19 @@ export default function SettingsPage() {
       }
 
       setUploading(true);
-      const sanitizedName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
-      const fileName = `${settings?.id || 'temp'}_${Date.now()}_${sanitizedName}`;
-      const filePath = `logos/${fileName}`;
+      // Fixed path: workshop_id/logo
+      const workshopId = settings?.workshop_id || settings?.id; 
+      const fileName = `${workshopId}/logo`;
 
       const { error: uploadError } = await supabase.storage
         .from('workshop-logos')
-        .upload(filePath, file);
+        .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
       const { data: { publicUrl } } = supabase.storage
         .from('workshop-logos')
-        .getPublicUrl(filePath);
+        .getPublicUrl(fileName);
 
       setLogoUrl(publicUrl);
       toast.success("Logo uploaded. Click 'Save' to finalize.");

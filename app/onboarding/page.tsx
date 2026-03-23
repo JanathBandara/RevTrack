@@ -41,6 +41,8 @@ export default function OnboardingPage() {
     const [email, setEmail] = useState("");
     const [address, setAddress] = useState("");
     const [logoUrl, setLogoUrl] = useState<string | null>(null);
+    const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
 
     const [password, setPassword] = useState("");
@@ -127,7 +129,33 @@ export default function OnboardingPage() {
 
             const newWorkshopId = Number(workshop.id);
 
-            // 2. Insert into workshop_settings
+            // 2. Upload Logo if exists
+            let finalLogoUrl = null;
+            if (logoFile) {
+                try {
+                    setUploading(true);
+                    // Use a fixed path: [workshop_id]/logo
+                    const fileName = `${newWorkshopId}/logo`;
+                    const { data, error: uploadError } = await supabase.storage
+                        .from('workshop-logos')
+                        .upload(fileName, logoFile, { upsert: true });
+
+                    if (uploadError) throw uploadError;
+
+                    const { data: { publicUrl } } = supabase.storage
+                        .from('workshop-logos')
+                        .getPublicUrl(fileName);
+                    
+                    finalLogoUrl = publicUrl;
+                } catch (err: any) {
+                    console.warn("Logo upload failed, but workshop was created:", err);
+                    toast.error("Workshop created, but logo upload failed. You can add it later in Settings.");
+                } finally {
+                    setUploading(false);
+                }
+            }
+
+            // 3. Insert into workshop_settings
             const { error: settingsError } = await supabase
                 .from("workshop_settings")
                 .insert({
@@ -136,7 +164,7 @@ export default function OnboardingPage() {
                     phone: phone,
                     email: email,
                     address: address,
-                    logo_url: logoUrl,
+                    logo_url: finalLogoUrl,
                 });
 
             if (settingsError) {
@@ -343,10 +371,10 @@ export default function OnboardingPage() {
 
                             <div className="flex items-center gap-6">
                                 <div className="h-24 w-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center overflow-hidden bg-muted/30 relative">
-                                    {logoUrl ? (
-                                        <img src={logoUrl} alt="Logo Preview" className="h-full w-full object-contain" />
+                                    {logoPreview ? (
+                                        <img src={logoPreview} alt="Logo Preview" className="h-full w-full object-contain" />
                                     ) : (
-                                        <Loader2 className={cn("h-8 w-8 text-muted-foreground/20", uploading && "animate-spin")} />
+                                        <ImageIcon className="h-8 w-8 text-muted-foreground/20" />
                                     )}
                                 </div>
                                 <div className="space-y-2">
@@ -364,37 +392,21 @@ export default function OnboardingPage() {
                                             type="file" 
                                             className="absolute inset-0 opacity-0 cursor-pointer" 
                                             accept="image/*"
-                                            disabled={uploading}
-                                            onChange={async (e) => {
+                                            disabled={loading}
+                                            onChange={(e) => {
                                                 const file = e.target.files?.[0];
                                                 if (!file) return;
                                                 if (file.size > 1048576) {
                                                     toast.error("File size must be less than 1MB");
                                                     return;
                                                 }
-                                                try {
-                                                    setUploading(true);
-                                                    const fileExt = file.name.split('.').pop();
-                                                    const sanitizedName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
-                                                    const fileName = `${Date.now()}_${sanitizedName}`;
-                                                    
-                                                    const { data, error } = await supabase.storage
-                                                        .from('workshop-logos')
-                                                        .upload(`onboarding/${fileName}`, file);
-                                                    
-                                                    if (error) throw error;
-                                                    
-                                                    const { data: { publicUrl } } = supabase.storage
-                                                        .from('workshop-logos')
-                                                        .getPublicUrl(`onboarding/${fileName}`);
-                                                    
-                                                    setLogoUrl(publicUrl);
-                                                    toast.success("Logo uploaded successfully!");
-                                                } catch (err: any) {
-                                                    toast.error("Upload failed: " + (err.message || "Unknown error"));
-                                                } finally {
-                                                    setUploading(false);
-                                                }
+                                                setLogoFile(file);
+                                                // Create local preview
+                                                const reader = new FileReader();
+                                                reader.onloadend = () => {
+                                                    setLogoPreview(reader.result as string);
+                                                };
+                                                reader.readAsDataURL(file);
                                             }}
                                         />
                                     </div>
