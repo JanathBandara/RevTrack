@@ -11,10 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { Loader2, Upload, Store, MapPin, Phone, Mail, FileText, Image as ImageIcon } from "lucide-react";
+import { useTheme } from "next-themes";
+import { Loader2, Upload, Store, MapPin, Phone, Mail, FileText, Image as ImageIcon, Sun, Moon, Monitor, Palette } from "lucide-react";
 
 export default function SettingsPage() {
   const { settings, loading: settingsLoading } = useWorkshopSettings();
+  const { theme, setTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -392,6 +394,53 @@ export default function SettingsPage() {
                 />
                 <p className="text-xs text-muted-foreground"> This message will appear as the "Terms & Conditions" or "Footer" on your PDFs.</p>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Appearance Section */}
+          <Card>
+            <CardHeader className="flex flex-row items-center gap-4">
+              <div className="bg-primary/10 p-2 rounded-lg text-primary">
+                <Palette className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle>Appearance</CardTitle>
+                <CardDescription>Customize how RevTrack looks on your device.</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  variant={theme === "light" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("light")}
+                  className="flex items-center gap-2"
+                >
+                  <Sun className="h-4 w-4" />
+                  Light Mode
+                </Button>
+                <Button
+                  variant={theme === "dark" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("dark")}
+                  className="flex items-center gap-2"
+                >
+                  <Moon className="h-4 w-4" />
+                  Dark Mode
+                </Button>
+                <Button
+                  variant={theme === "system" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setTheme("system")}
+                  className="flex items-center gap-2"
+                >
+                  <Monitor className="h-4 w-4" />
+                  System Default
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                This setting is saved locally to your browser and device.
+              </p>
             </CardContent>
           </Card>
 

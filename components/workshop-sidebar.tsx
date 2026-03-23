@@ -168,11 +168,19 @@ function SidebarContent({
             collapsed && "justify-center",
           )}
         >
-          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
-            <span className="text-xs font-semibold text-secondary-foreground">
-              {(workshopSettings?.shop_name || "RevTrack").substring(0, 3)
-                .toUpperCase()}
-            </span>
+          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center overflow-hidden">
+            {workshopSettings?.logo_url ? (
+              <img 
+                src={workshopSettings.logo_url} 
+                alt={workshopSettings?.shop_name || "Logo"} 
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-xs font-semibold text-secondary-foreground">
+                {(workshopSettings?.shop_name || "RevTrack").substring(0, 3)
+                  .toUpperCase()}
+              </span>
+            )}
           </div>
           {!collapsed && (
             <div className="flex flex-col">

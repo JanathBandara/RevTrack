@@ -38,7 +38,7 @@ export default async function PublicInvoicePage({
   const discountAmount = invoice?.discount_amount || 0;
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6 lg:px-8 print:bg-white print:p-0 print:m-0">
+    <div className="light min-h-screen bg-slate-100 text-slate-900 py-8 px-4 sm:px-6 lg:px-8 print:bg-white print:p-0 print:m-0">
       <PublicInvoiceControls 
         jobNumber={job.job_number} 
         workshopName={workshop?.shop_name || "Workshop"}
