@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { InvoiceComponent } from "@/components/invoice-component";
 import { PublicInvoiceControls } from "@/components/public-invoice-controls";
 
@@ -9,10 +9,10 @@ export default async function PublicInvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // Fetch Job details including vehicle, customer, and invoice
-  // We use the anon client here, so RLS must allow public read for this specific ID
+  // We use the admin client here to bypass RLS for this specific public share link
   const { data: job, error } = await supabase
     .from("job")
     .select("*, vehicle(*, customer(*)), invoice(*, invoice_items(*))")
