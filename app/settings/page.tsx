@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useWorkshopSettings } from "@/hooks/useWorkshopSettings";
+import { useUIStore } from "@/lib/store/ui-store";
 import { WorkshopLayout } from "@/components/workshop-layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 export default function SettingsPage() {
   const { settings, loading: settingsLoading } = useWorkshopSettings();
   const { theme, setTheme } = useTheme();
+  const setIsSettingsDirty = useUIStore((state) => state.setIsSettingsDirty);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -70,6 +72,13 @@ export default function SettingsPage() {
     logoUrl !== originalValues.logoUrl ||
     invoiceMessage !== originalValues.invoiceMessage ||
     taxRate !== originalValues.taxRate;
+
+  // Sync with global store
+  useEffect(() => {
+    setIsSettingsDirty(isDirty);
+    // Cleanup on unmount
+    return () => setIsSettingsDirty(false);
+  }, [isDirty, setIsSettingsDirty]);
 
   // Browser-level Unsaved Changes Guard
   useEffect(() => {
@@ -232,6 +241,7 @@ export default function SettingsPage() {
       // but let's try just updating the local state first.
       // Actually, Sidebar is in WorkshopLayout which uses useWorkshopSettings.
       // We should probably rely on the window.location.reload() for total consistency across components.
+      setIsSettingsDirty(false);
       window.location.reload();
     } catch (error: any) {
       console.error("Error saving settings:", error);
@@ -248,6 +258,7 @@ export default function SettingsPage() {
     setLogoUrl(originalValues.logoUrl);
     setInvoiceMessage(originalValues.invoiceMessage);
     setTaxRate(originalValues.taxRate);
+    setIsSettingsDirty(false);
     toast.info("Changes discarded");
   };
 

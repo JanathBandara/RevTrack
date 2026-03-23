@@ -4,7 +4,8 @@ import React from "react";
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useUIStore } from "@/lib/store/ui-store";
 import {
   Banknote,
   Calendar,
@@ -29,6 +30,16 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface WorkshopSidebarProps {
   workshopSettings?: {
@@ -63,7 +74,7 @@ function NavLink({
   icon: React.ComponentType<{ className?: string }>;
   isActive: boolean;
   collapsed?: boolean;
-  onClick?: () => void;
+  onClick?: (e: React.MouseEvent) => void;
 }) {
   return (
     <Link
@@ -91,7 +102,7 @@ function SidebarContent({
   userEmail,
 }: {
   collapsed?: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (e: React.MouseEvent, href: string) => void;
   workshopSettings?: WorkshopSidebarProps["workshopSettings"];
   userEmail?: string | null;
 }) {
@@ -132,7 +143,7 @@ function SidebarContent({
             isActive={pathname === item.href ||
               (item.href !== "/" && pathname.startsWith(item.href))}
             collapsed={collapsed}
-            onClick={onNavigate}
+            onClick={(e) => onNavigate?.(e, item.href)}
           />
         ))}
       </nav>
@@ -202,6 +213,33 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  
+  // Navigation Guard State
+  const router = useRouter();
+  const { isSettingsDirty, setIsSettingsDirty } = useUIStore();
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  const handleNavigate = (e: React.MouseEvent, href: string) => {
+    if (isSettingsDirty) {
+      e.preventDefault();
+      setPendingHref(href);
+      setShowConfirmModal(true);
+    } else {
+      setMobileOpen(false);
+      // Let the Link handle navigation if not dirty
+    }
+  };
+
+  const confirmNavigation = () => {
+    if (pendingHref) {
+      setIsSettingsDirty(false);
+      setMobileOpen(false);
+      router.push(pendingHref);
+    }
+    setShowConfirmModal(false);
+    setPendingHref(null);
+  };
 
   React.useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -236,12 +274,35 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
             </SheetDescription>
           </SheetHeader>
           <SidebarContent
-            onNavigate={() => setMobileOpen(false)}
+            onNavigate={handleNavigate}
             workshopSettings={workshopSettings}
             userEmail={userEmail}
           />
         </SheetContent>
       </Sheet>
+
+      {/* Navigation Guard Modal */}
+      <AlertDialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes in your settings. Are you sure you want to leave? Your changes will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingHref(null)}>
+              Stay Here
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmNavigation}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Discard & Leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Desktop Sidebar */}
       <aside
@@ -252,6 +313,7 @@ export function WorkshopSidebar({ workshopSettings }: WorkshopSidebarProps) {
       >
         <SidebarContent 
           collapsed={collapsed} 
+          onNavigate={handleNavigate}
           workshopSettings={workshopSettings} 
           userEmail={userEmail}
         />
