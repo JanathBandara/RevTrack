@@ -9,6 +9,9 @@ export interface WorkshopSettings {
     address: string | null;
     phone: string | null;
     email: string | null;
+    invoice_message?: string | null;
+    tax_rate?: number | null;
+    created_at?: string;
 }
 
 export function useWorkshopSettings() {

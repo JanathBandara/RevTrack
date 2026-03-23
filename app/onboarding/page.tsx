@@ -26,7 +26,10 @@ import {
     Store,
     User,
     Wrench,
+    Upload,
+    Image as ImageIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function OnboardingPage() {
     const router = useRouter();
@@ -37,6 +40,8 @@ export default function OnboardingPage() {
     const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
     const [address, setAddress] = useState("");
+    const [logoUrl, setLogoUrl] = useState<string | null>(null);
+    const [uploading, setUploading] = useState(false);
 
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -131,6 +136,7 @@ export default function OnboardingPage() {
                     phone: phone,
                     email: email,
                     address: address,
+                    logo_url: logoUrl,
                 });
 
             if (settingsError) {
@@ -323,6 +329,82 @@ export default function OnboardingPage() {
 
                         <Separator className="bg-border/50" />
 
+                        {/* Section 2.5: Workshop Logo */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 mb-4">
+                                <ImageIcon className="h-5 w-5 text-primary" />
+                                <h3 className="text-lg font-semibold">
+                                    Workshop Logo (Optional)
+                                </h3>
+                            </div>
+                            <CardDescription className="mb-4">
+                                This will appear on all your generated invoices for a professional look.
+                            </CardDescription>
+
+                            <div className="flex items-center gap-6">
+                                <div className="h-24 w-24 rounded-lg border-2 border-dashed border-border flex items-center justify-center overflow-hidden bg-muted/30 relative">
+                                    {logoUrl ? (
+                                        <img src={logoUrl} alt="Logo Preview" className="h-full w-full object-contain" />
+                                    ) : (
+                                        <Loader2 className={cn("h-8 w-8 text-muted-foreground/20", uploading && "animate-spin")} />
+                                    )}
+                                </div>
+                                <div className="space-y-2">
+                                    <div className="relative overflow-hidden inline-block">
+                                        <Button 
+                                            type="button" 
+                                            variant="outline" 
+                                            size="sm"
+                                            disabled={uploading}
+                                        >
+                                            <Upload className="h-4 w-4 mr-2" />
+                                            {logoUrl ? "Change Logo" : "Upload Logo"}
+                                        </Button>
+                                        <input 
+                                            type="file" 
+                                            className="absolute inset-0 opacity-0 cursor-pointer" 
+                                            accept="image/*"
+                                            disabled={uploading}
+                                            onChange={async (e) => {
+                                                const file = e.target.files?.[0];
+                                                if (!file) return;
+                                                if (file.size > 1048576) {
+                                                    toast.error("File size must be less than 1MB");
+                                                    return;
+                                                }
+                                                try {
+                                                    setUploading(true);
+                                                    const fileExt = file.name.split('.').pop();
+                                                    const sanitizedName = file.name.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
+                                                    const fileName = `${Date.now()}_${sanitizedName}`;
+                                                    
+                                                    const { data, error } = await supabase.storage
+                                                        .from('workshop-logos')
+                                                        .upload(`onboarding/${fileName}`, file);
+                                                    
+                                                    if (error) throw error;
+                                                    
+                                                    const { data: { publicUrl } } = supabase.storage
+                                                        .from('workshop-logos')
+                                                        .getPublicUrl(`onboarding/${fileName}`);
+                                                    
+                                                    setLogoUrl(publicUrl);
+                                                    toast.success("Logo uploaded successfully!");
+                                                } catch (err: any) {
+                                                    toast.error("Upload failed: " + (err.message || "Unknown error"));
+                                                } finally {
+                                                    setUploading(false);
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Max 1MB. PNG/JPG recommended.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <Separator className="bg-border/50" />
+
                         {/* Section 3: Security */}
                         <div className="space-y-4">
                             <div className="flex items-center gap-2 mb-2">
@@ -414,22 +496,20 @@ export default function OnboardingPage() {
 
                         <Button
                             type="submit"
-                            className="w-full h-12 text-base font-semibold mt-4 transition-all"
-                            disabled={loading || !fullName || !workshopName || !phone ||
+                            className="w-full h-12 text-base font-semibold shadow-lg shadow-primary/20 transition-all"
+                            disabled={loading || uploading || !fullName || !workshopName || !phone ||
                                 !email || !address || !password ||
                                 !confirmPassword ||
                                 (password !== confirmPassword)}
                         >
-                            {loading
-                                ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                                        Creating Your Workshop...
-                                    </>
-                                )
-                                : (
-                                    "Complete Business Setup"
-                                )}
+                            {loading || uploading ? (
+                                <>
+                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                    {uploading ? "Uploading Logo..." : "Creating Your Workshop..."}
+                                </>
+                            ) : (
+                                "Complete Business Setup"
+                            )}
                         </Button>
                     </form>
                 </CardContent>

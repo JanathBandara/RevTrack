@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   Users,
   Wrench,
   X,
@@ -46,6 +47,7 @@ const navItems = [
   { href: "/vehicle-history", label: "Vehicle History", icon: Car },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/finances", label: "Finances", icon: Banknote },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 function NavLink({

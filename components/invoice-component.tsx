@@ -15,6 +15,8 @@ interface InvoiceComponentProps {
     address?: string | null;
     phone?: string | null;
     email?: string | null;
+    logo_url?: string | null;
+    invoice_message?: string | null;
   } | null;
 }
 
@@ -65,14 +67,25 @@ export function InvoiceComponent({
       <div className="max-w-4xl mx-auto">
         {/* Header Branding */}
         <div className="flex justify-between items-start mb-6 border-b-[0.5pt] border-black pb-4">
-          <div>
-            <h1 className="text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
-              {workshop?.shop_name || "Workshop Invoice"}
-            </h1>
-            <p className="text-[8pt] text-gray-500 uppercase tracking-widest font-semibold">Workshop Invoice</p>
+          <div className="flex items-center gap-4">
+            {workshop?.logo_url && (
+              <img 
+                src={workshop.logo_url} 
+                alt={workshop.shop_name || "Logo"} 
+                className="h-12 w-12 object-contain"
+              />
+            )}
+            <div>
+              <h1 className="text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
+                {workshop?.shop_name || "Workshop Invoice"}
+              </h1>
+              <p className="text-[8pt] text-gray-500 uppercase tracking-widest font-semibold">Workshop Invoice</p>
+            </div>
           </div>
           <div className="text-right">
             <h2 className="text-[14pt] font-black uppercase tracking-tighter text-gray-300">Official Invoice</h2>
+            {workshop?.phone && <p className="text-[8pt] text-gray-500 mt-1">{workshop.phone}</p>}
+            {workshop?.address && <p className="text-[8pt] text-gray-500">{workshop.address}</p>}
           </div>
         </div>
 
@@ -157,8 +170,8 @@ export function InvoiceComponent({
 
         <div className="mt-12 pt-6 border-t border-black/5 text-center footer-section" style={{ breakInside: 'avoid' }}>
           <p className="text-[9pt] font-bold mb-1 uppercase tracking-wider">Thank you for trusting {workshop?.shop_name || "us"}!</p>
-          <p className="text-[8pt] text-gray-500 max-w-sm mx-auto leading-normal">
-            All parts are subject to workshop warranty. We appreciate your business and hope to see you again for your next service.
+          <p className="text-[8pt] text-gray-500 max-w-lg mx-auto leading-normal">
+            {workshop?.invoice_message || "All parts are subject to workshop warranty. We appreciate your business and hope to see you again for your next service."}
           </p>
           
           <footer className="mt-10 text-[8pt] text-gray-400 font-light italic">
