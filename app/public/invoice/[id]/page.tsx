@@ -1,14 +1,14 @@
+export const dynamic = "force-dynamic";
+
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { InvoiceComponent } from "@/components/invoice-component";
 import { PublicInvoiceControls } from "@/components/public-invoice-controls";
 
-export default async function PublicInvoicePage({
-  params,
-}: {
+export default async function PublicInvoicePage(props: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const { id } = await props.params;
   const supabase = createAdminClient();
 
   // Fetch Job details including vehicle, customer, and invoice
