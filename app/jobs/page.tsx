@@ -1,7 +1,7 @@
+"use client"
+
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
-
-"use client";
 
 import { useState, useMemo, Suspense } from "react";
 import { Filter, LayoutGrid, List, CalendarDays, ArrowLeft, Clock } from "lucide-react";
