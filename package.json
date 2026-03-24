@@ -10,7 +10,8 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
-    "start": "next start"
+    "start": "next start",
+    "refresh-baseline-browser-mapping": "npm i baseline-browser-mapping@latest -D"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
