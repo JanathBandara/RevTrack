@@ -22,7 +22,7 @@ const statusColumns: { status: JobStatus; label: string; color: string }[] = [
   { status: "DELIVERED", label: "Delivered", color: "bg-chart-5" },
 ];
 
-function JobsContent() {
+function JobsPageContent() {
   const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const { jobs: allJobs, loading, error } = useAllJobs();
@@ -236,16 +236,14 @@ function JobsContent() {
 export default function JobsPage() {
   return (
     <Suspense fallback={
-      <WorkshopLayout>
-        <div className="flex h-screen items-center justify-center">
-          <div className="flex flex-col items-center gap-2">
-            <Clock className="h-8 w-8 animate-spin text-primary" />
-            <p className="text-muted-foreground animate-pulse">Loading Jobs...</p>
-          </div>
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4 md:p-8">
+        <div className="flex flex-col items-center gap-4">
+          <Clock className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground font-medium animate-pulse">Loading Jobs...</p>
         </div>
-      </WorkshopLayout>
+      </div>
     }>
-      <JobsContent />
+      <JobsPageContent />
     </Suspense>
   );
 }
