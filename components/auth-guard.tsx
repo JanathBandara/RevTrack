@@ -16,6 +16,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const isPublicRoute = useCallback((path: string) => {
     return (
       path === "/login" ||
+      path === "/reset-password" ||
       path.startsWith("/auth") ||
       path.startsWith("/public")
     );
