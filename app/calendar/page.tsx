@@ -25,39 +25,39 @@ const statusConfig: Record<
 > = {
   PENDING: {
     label: "Pending",
-    className: "bg-amber-500/20 text-amber-700 border-amber-500/30",
+    className: "bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30",
     dotClassName: "bg-amber-500",
-    calendarClassName: "bg-amber-500/10 text-amber-700 border-l-2 border-l-amber-500",
+    calendarClassName: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-l-2 border-l-amber-500",
   },
   IN_PROGRESS: {
     label: "In Progress",
-    className: "bg-blue-600/20 text-blue-700 border-blue-600/30",
+    className: "bg-blue-600/20 text-blue-700 dark:text-blue-400 border-blue-600/30",
     dotClassName: "bg-blue-600",
-    calendarClassName: "bg-blue-600/10 text-blue-700 border-l-2 border-l-blue-600",
+    calendarClassName: "bg-blue-600/10 text-blue-700 dark:text-blue-400 border-l-2 border-l-blue-600",
   },
   WAITING_PARTS: {
     label: "Waiting",
-    className: "bg-orange-600/20 text-orange-700 border-orange-600/30",
+    className: "bg-orange-600/20 text-orange-700 dark:text-orange-400 border-orange-600/30",
     dotClassName: "bg-orange-600",
-    calendarClassName: "bg-orange-600/10 text-orange-700 border-l-2 border-l-orange-600",
+    calendarClassName: "bg-orange-600/10 text-orange-700 dark:text-orange-400 border-l-2 border-l-orange-600",
   },
   COMPLETED: {
     label: "Completed",
-    className: "bg-emerald-600/20 text-emerald-700 border-emerald-600/30",
+    className: "bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border-emerald-600/30",
     dotClassName: "bg-emerald-600",
-    calendarClassName: "bg-emerald-600/10 text-emerald-700 border-l-2 border-l-emerald-600",
+    calendarClassName: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-l-2 border-l-emerald-600",
   },
   DELIVERED: {
     label: "Delivered",
-    className: "bg-indigo-600/20 text-indigo-700 border-indigo-600/30",
-    dotClassName: "bg-indigo-600",
-    calendarClassName: "bg-indigo-600/10 text-indigo-700 border-l-2 border-l-indigo-600",
+    className: "bg-violet-600/20 text-violet-700 dark:text-violet-400 border-violet-600/30",
+    dotClassName: "bg-violet-600",
+    calendarClassName: "bg-violet-600/10 text-violet-700 dark:text-violet-400 border-l-2 border-l-violet-600",
   },
   CANCELLED: {
     label: "Cancelled",
-    className: "bg-slate-200 text-slate-700 border-slate-300",
+    className: "bg-slate-200 text-slate-700 dark:text-slate-400 border-slate-300 dark:bg-slate-800",
     dotClassName: "bg-slate-500",
-    calendarClassName: "bg-slate-500/10 text-slate-500 border-l-2 border-l-slate-400",
+    calendarClassName: "bg-slate-500/10 text-slate-500 dark:text-slate-400 border-l-2 border-l-slate-400",
   },
 };
 
