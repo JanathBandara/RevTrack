@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Filter, LayoutGrid, List, CalendarDays, ArrowLeft } from "lucide-react";
+import { useState, useMemo, Suspense } from "react";
+import { Filter, LayoutGrid, List, CalendarDays, ArrowLeft, Clock } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { WorkshopLayout } from "@/components/workshop-layout";
@@ -22,7 +22,7 @@ const statusColumns: { status: JobStatus; label: string; color: string }[] = [
   { status: "DELIVERED", label: "Delivered", color: "bg-chart-5" },
 ];
 
-export default function JobsPage() {
+function JobsContent() {
   const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const { jobs: allJobs, loading, error } = useAllJobs();
@@ -82,7 +82,10 @@ export default function JobsPage() {
     return (
       <WorkshopLayout>
         <div className="flex h-screen items-center justify-center">
-          Loading Jobs...
+          <div className="flex flex-col items-center gap-2">
+            <Clock className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground animate-pulse">Loading Jobs...</p>
+          </div>
         </div>
       </WorkshopLayout>
     );
@@ -227,5 +230,22 @@ export default function JobsPage() {
         )}
       </div>
     </WorkshopLayout>
+  );
+}
+
+export default function JobsPage() {
+  return (
+    <Suspense fallback={
+      <WorkshopLayout>
+        <div className="flex h-screen items-center justify-center">
+          <div className="flex flex-col items-center gap-2">
+            <Clock className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground animate-pulse">Loading Jobs...</p>
+          </div>
+        </div>
+      </WorkshopLayout>
+    }>
+      <JobsContent />
+    </Suspense>
   );
 }
