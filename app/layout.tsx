@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AuthGuard } from "@/components/auth-guard";
 import "./globals.css";
 
 const _geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -47,7 +48,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <AuthGuard>
+            {children}
+          </AuthGuard>
           <Toaster position="top-center" richColors />
           <Analytics />
         </ThemeProvider>
