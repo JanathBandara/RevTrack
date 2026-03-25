@@ -573,11 +573,13 @@ export default function JobDetailPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border">
-                  {Object.entries(statusConfig).map(([key, config]) => (
-                    <SelectItem key={key} value={key}>
-                      {config.label}
-                    </SelectItem>
-                  ))}
+                  {Object.entries(statusConfig)
+                    .filter(([key]) => key !== "CANCELLED")
+                    .map(([key, config]) => (
+                      <SelectItem key={key} value={key}>
+                        {config.label}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
 
