@@ -477,7 +477,7 @@ export default function JobDetailPage() {
   };
 
   const handleShare = async () => {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+    const baseUrl = window.location.origin;
     const publicLink = `${baseUrl}/public/invoice/${id}`;
     const text = `Hello ${customer?.name || "Customer"}, your ${vehicle?.model || "vehicle"} is ready at ${workshop?.shop_name || "our workshop"}. You can view and download your invoice here:`;
 
