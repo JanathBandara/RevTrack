@@ -17,6 +17,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return (
       path === "/login" ||
       path === "/reset-password" ||
+      path === "/onboarding" ||
       path.startsWith("/auth") ||
       path.startsWith("/public")
     );
@@ -49,16 +50,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     return () => {
       events.forEach((event) => {
-        window.removeEventListener(event, updateActivity);
+        event && window.removeEventListener(event as any, updateActivity);
       });
     };
   }, [updateActivity]);
 
   useEffect(() => {
     async function checkAuth() {
-      // 1. If we are on the reset page, STOP everything else.
-      // Just let the page render.
-      if (pathname === "/reset-password") {
+      // 1. Priority Routes: Reset Password & Onboarding (Direct Check)
+      if (pathname === "/reset-password" || pathname === "/onboarding") {
         setAuthorized(true);
         setLoading(false);
         return;
@@ -67,27 +67,41 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
 
-        // 2. Check for recovery token in URL
+        // 2. Hash-based dynamic checks: Recovery & Invite
         const hash = window.location.hash;
-        if (hash && hash.includes("type=recovery")) {
+        if (hash && (hash.includes("type=recovery") || hash.includes("type=invite"))) {
           setAuthorized(true);
           setLoading(false);
           return;
         }
 
+        // 3. Public routes (fallthrough)
         if (isPublicRoute(pathname)) {
           setAuthorized(true);
           setLoading(false);
           return;
         }
 
+        // 4. Session enforcement
         if (!session) {
           router.push("/login");
           setLoading(false);
           return;
         }
 
-        // Session exists, check inactivity timeout
+        // 5. Onboarding completion check
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('workshop_id')
+          .single();
+
+        if (!profile?.workshop_id && pathname !== "/onboarding") {
+          router.push("/onboarding");
+          setLoading(false);
+          return;
+        }
+
+        // 6. Inactivity timeout (only for authenticated, onboarded users)
         const lastActive = localStorage.getItem(LAST_ACTIVE_KEY);
         const now = Date.now();
 
@@ -104,6 +118,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         updateActivity();
         setAuthorized(true);
       } catch (error) {
+        console.error("Auth check error:", error);
         router.push("/login");
       } finally {
         setLoading(false);
@@ -113,13 +128,29 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     checkAuth();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        // Aggressive check: check both the variable AND the actual window URL
-        if (pathname === "/reset-password" || window.location.pathname === "/reset-password") {
+      async (event, session) => {
+        // Stop listener redirects for sensitive routes
+        if (
+          pathname === "/reset-password" || 
+          pathname === "/onboarding" ||
+          window.location.pathname === "/reset-password" ||
+          window.location.pathname === "/onboarding"
+        ) {
           return;
         }
 
         if (event === "SIGNED_IN" && session) {
+          // Verify profile before authorizing dashboard access
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('workshop_id')
+            .single();
+
+          if (!profile?.workshop_id) {
+             router.push("/onboarding");
+             return;
+          }
+
           // Only authorize if NOT on a public route (this avoids unwanted redirects/flashes)
           if (!isPublicRoute(pathname)) {
             setAuthorized(true);
