@@ -1,30 +1,39 @@
 import { NextResponse } from "next/server";
-// The client you created in Step 2
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-    const { searchParams, origin } = new URL(request.url);
-    const code = searchParams.get("code");
-    // if "next" is in search params, use it as the redirection URL
-    const next = searchParams.get("next") ?? "/";
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get("code");
+  const token_hash = searchParams.get("token_hash");
+  const type = searchParams.get("type");
+  const next = searchParams.get("next") ?? "/dashboard";
 
-    if (code) {
-        const supabase = await createClient();
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!error) {
-            const forwardedHost = request.headers.get("x-forwarded-host"); // Hello, Vercel
-            const isLocalEnv = process.env.NODE_ENV === "development";
-            if (isLocalEnv) {
-                // we can skip forwardedHost and use origin directly
-                return NextResponse.redirect(`${origin}${next}`);
-            } else if (forwardedHost) {
-                return NextResponse.redirect(`https://${forwardedHost}${next}`);
-            } else {
-                return NextResponse.redirect(`${origin}${next}`);
-            }
-        }
-    }
+  const supabase = await createClient();
 
-    // return the user to the login page with an access denied error
-    return NextResponse.redirect(new URL("/login?error=access_denied", request.url));
+  // 1. Handle PKCE Code (OAuth/Google)
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) return redirectToNext(request, origin, next);
+  }
+
+  // 2. Handle Token Hash (Email Recovery/Reset)
+  if (token_hash && type) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash,
+      type: type as any,
+    });
+    if (!error) return redirectToNext(request, origin, next);
+  }
+
+  // Error fallback
+  return NextResponse.redirect(new URL("/login?error=auth_failed", request.url));
+}
+
+function redirectToNext(request: Request, origin: string, next: string) {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const isLocalEnv = process.env.NODE_ENV === "development";
+  
+  if (isLocalEnv) return NextResponse.redirect(`${origin}${next}`);
+  if (forwardedHost) return NextResponse.redirect(`https://${forwardedHost}${next}`);
+  return NextResponse.redirect(`${origin}${next}`);
 }
