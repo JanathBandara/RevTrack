@@ -69,7 +69,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
         // 2. Hash-based dynamic checks: Recovery & Invite
         const hash = window.location.hash;
-        if (hash && (hash.includes("type=recovery") || hash.includes("type=invite"))) {
+        if (hash && hash.includes("type=invite")) {
+          // If this is an invitation, redirect to onboarding immediately
+          router.push("/onboarding");
+          setAuthorized(true);
+          setLoading(false);
+          return;
+        }
+
+        if (hash && hash.includes("type=recovery")) {
           setAuthorized(true);
           setLoading(false);
           return;
@@ -129,12 +137,16 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        // Stop listener redirects for sensitive routes
+        const currentHash = window.location.hash;
+
+        // Stop listener redirects for sensitive routes or invite flows
         if (
           pathname === "/reset-password" || 
           pathname === "/onboarding" ||
           window.location.pathname === "/reset-password" ||
-          window.location.pathname === "/onboarding"
+          window.location.pathname === "/onboarding" ||
+          currentHash.includes("type=recovery") ||
+          currentHash.includes("type=invite")
         ) {
           return;
         }
