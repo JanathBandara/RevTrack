@@ -52,6 +52,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         
+        // Handle password recovery case
+        const hash = window.location.hash;
+        if (hash && hash.includes("access_token") && hash.includes("type=recovery")) {
+          console.log("Password recovery detected in URL");
+          setAuthorized(true);
+          setLoading(false);
+          return;
+        }
+
         // If it's a public route, just let them through
         if (isPublicRoute(pathname)) {
           setAuthorized(true);
@@ -91,6 +100,26 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     }
 
     checkAuth();
+
+    // Listen for PASSWORD_RECOVERY event
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        console.log("Auth event: PASSWORD_RECOVERY");
+        setAuthorized(true);
+        setLoading(false);
+      }
+      
+      // Also handle normal signed-in state from onAuthStateChange
+      // to avoid race conditions with checkAuth
+      if (event === "SIGNED_IN" && session) {
+        setAuthorized(true);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [pathname, router, isPublicRoute, logout, updateActivity]);
 
   // Handle root redirect for unauthenticated users
