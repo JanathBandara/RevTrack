@@ -87,8 +87,21 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // ... (Keep your 24h inactivity logic here) ...
+        // Session exists, check inactivity timeout
+        const lastActive = localStorage.getItem(LAST_ACTIVE_KEY);
+        const now = Date.now();
 
+        if (lastActive) {
+          const timeElapsed = now - parseInt(lastActive, 10);
+          if (timeElapsed > SESSION_TIMEOUT_MS) {
+            console.log("Session timed out due to 24h inactivity");
+            await logout();
+            return;
+          }
+        }
+
+        // Update activity on successful auth check
+        updateActivity();
         setAuthorized(true);
       } catch (error) {
         router.push("/login");
@@ -101,16 +114,24 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
-        // 3. CRITICAL: If they are on reset-password, DO NOT REDIRECT on SIGNED_IN
-        if (pathname === "/reset-password") return;
+        // Aggressive check: check both the variable AND the actual window URL
+        if (pathname === "/reset-password" || window.location.pathname === "/reset-password") {
+          return;
+        }
 
         if (event === "SIGNED_IN" && session) {
-          setAuthorized(true);
-          setLoading(false);
+          // Only authorize if NOT on a public route (this avoids unwanted redirects/flashes)
+          if (!isPublicRoute(pathname)) {
+            setAuthorized(true);
+            setLoading(false);
+          }
         }
+
         if (event === "SIGNED_OUT") {
           setAuthorized(false);
-          router.push("/login");
+          if (!isPublicRoute(pathname)) {
+            router.push("/login");
+          }
         }
       },
     );
