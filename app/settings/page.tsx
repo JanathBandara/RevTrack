@@ -544,7 +544,7 @@ export default function SettingsPage() {
               </p>
               <div className="flex items-center gap-2 text-primary font-semibold">
                 <Phone className="h-4 w-4" />
-                <span>+94 77 121 2400</span>
+                <span>+94 77 833 8019</span>
               </div>
             </CardContent>
           </Card>
