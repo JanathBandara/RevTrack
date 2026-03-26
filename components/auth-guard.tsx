@@ -50,12 +50,19 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function checkAuth() {
       try {
+        // Priority check: If we're on the reset-password page, stay there
+        if (pathname === "/reset-password") {
+          setAuthorized(true);
+          setLoading(false);
+          return;
+        }
+
         const { data: { session } } = await supabase.auth.getSession();
         
-        // Handle password recovery case
+        // Handle password recovery case in hash (extra safety)
         const hash = window.location.hash;
         if (hash && hash.includes("access_token") && hash.includes("type=recovery")) {
-          console.log("Password recovery detected in URL");
+          console.log("Password recovery detected in URL hash");
           setAuthorized(true);
           setLoading(false);
           return;
@@ -93,7 +100,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         setAuthorized(true);
       } catch (error) {
         console.error("Auth check error:", error);
-        router.push("/login");
+        if (pathname !== "/reset-password") {
+          router.push("/login");
+        }
       } finally {
         setLoading(false);
       }
@@ -101,19 +110,30 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     checkAuth();
 
-    // Listen for PASSWORD_RECOVERY event
+    // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Prioritize PASSWORD_RECOVERY event
       if (event === "PASSWORD_RECOVERY") {
         console.log("Auth event: PASSWORD_RECOVERY");
         setAuthorized(true);
         setLoading(false);
+        return;
       }
       
-      // Also handle normal signed-in state from onAuthStateChange
-      // to avoid race conditions with checkAuth
+      // Handle SIGNED_IN: only set authorized/redirect if NOT on reset-password page
       if (event === "SIGNED_IN" && session) {
-        setAuthorized(true);
-        setLoading(false);
+        if (pathname !== "/reset-password") {
+          setAuthorized(true);
+          setLoading(false);
+        }
+      }
+
+      // Handle SIGNED_OUT
+      if (event === "SIGNED_OUT") {
+        setAuthorized(false);
+        if (!isPublicRoute(pathname)) {
+          router.push("/login");
+        }
       }
     });
 
