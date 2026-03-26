@@ -123,10 +123,10 @@ function SidebarContent({
         {!collapsed && (
           <div className="flex flex-col">
             <span className="font-bold text-sidebar-foreground tracking-tight">
-              RevTrack | Rev.1
+              RevTrack <span className="text-[10px] font-normal opacity-70">by Nexum</span>
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
-              Tracking every rev of the business
+              Professional Workshop Management
             </span>
           </div>
         )}

@@ -165,6 +165,12 @@ function LoginContent() {
                     </form>
                 </CardContent>
             </Card>
+            <div className="mt-8 text-center text-muted-foreground/60 text-[10px] animate-fade-in">
+                <p>© {new Date().getFullYear()} Nexum Technologies. All rights reserved.</p>
+                <p className="mt-1 font-medium italic">
+                    RevTrack is a professional product of Nexum Technologies
+                </p>
+            </div>
         </div>
     );
 }

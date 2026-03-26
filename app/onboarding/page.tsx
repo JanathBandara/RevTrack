@@ -257,7 +257,7 @@ export default function OnboardingPage() {
                     </CardTitle>
                     <CardDescription className="text-base mt-2">
                         Complete your business profile to get started with
-                        AutoShop Pro.
+                        <span className="font-semibold text-primary ml-1">RevTrack by Nexum Technologies</span>.
                     </CardDescription>
                 </CardHeader>
 
@@ -552,6 +552,12 @@ export default function OnboardingPage() {
                     </form>
                 </CardContent>
             </Card>
+            <div className="mt-8 text-center text-muted-foreground/60 text-[10px]">
+                <p>© {new Date().getFullYear()} Nexum Technologies. All rights reserved.</p>
+                <p className="mt-1 font-medium italic">
+                    RevTrack is a professional product of Nexum Technologies
+                </p>
+            </div>
         </div>
     );
 }

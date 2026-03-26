@@ -11,9 +11,9 @@ const _geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const _geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "RevTrack - Tracking every rev of the business",
+  title: "RevTrack by Nexum Technologies",
   description:
-    "Professional workshop management system for tracking every rev of the business",
+    "Professional workshop management system by Nexum Technologies — Tracking every rev of your business",
   generator: "v0.app",
   icons: {
     icon: [

@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
-import { Loader2, Upload, Store, MapPin, Phone, Mail, FileText, Image as ImageIcon, Sun, Moon, Monitor, Palette } from "lucide-react";
+import { Loader2, Upload, Store, MapPin, Phone, Mail, FileText, Image as ImageIcon, Sun, Moon, Monitor, Palette, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
@@ -523,6 +523,29 @@ export default function SettingsPage() {
               <p className="text-xs text-muted-foreground mt-2">
                 This setting is saved locally to your browser and device.
               </p>
+            </CardContent>
+          </Card>
+
+          {/* Platform Support Section */}
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader className="flex flex-row items-center gap-4">
+              <div className="bg-primary/20 p-2 rounded-lg text-primary">
+                <Wrench className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle>Platform Support</CardTitle>
+                <CardDescription>Technical assistance and account inquiries.</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                RevTrack is a professional product developed and maintained by <strong>Nexum Technologies</strong>. 
+                If you encounter any technical issues or need administrative assistance, please contact our support team.
+              </p>
+              <div className="flex items-center gap-2 text-primary font-semibold">
+                <Phone className="h-4 w-4" />
+                <span>+94 77 121 2400</span>
+              </div>
             </CardContent>
           </Card>
 
