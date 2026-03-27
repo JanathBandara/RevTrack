@@ -70,6 +70,7 @@ export function CustomerDetailsModal({
   }, [customer]);
 
   const handleSaveEdit = async () => {
+    if (!customer) return;
     if (!editName || editName.trim().length < 2) {
       setError("Customer Name must be at least 2 characters");
       return;
@@ -142,6 +143,7 @@ export function CustomerDetailsModal({
   };
 
   const handleAddVehicle = async () => {
+    if (!customer) return;
     if (!newVehicleRegNumber || newVehicleRegNumber.trim().length < 3) {
       setError("Registration Number is required (min 3 chars)");
       return;
@@ -287,7 +289,7 @@ export function CustomerDetailsModal({
                 Customer Information
               </h3>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <Label htmlFor="name" className="text-foreground text-sm">
                     Name *
@@ -334,7 +336,7 @@ export function CustomerDetailsModal({
                         className="bg-input border-border text-foreground"
                       />
                     )
-                    : <p className="text-foreground">{customer.email}</p>}
+                    : <p className="text-foreground break-words">{customer.email}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -351,7 +353,7 @@ export function CustomerDetailsModal({
                       />
                     )
                     : (
-                      <p className="text-foreground text-sm">
+                      <p className="text-foreground text-sm break-words">
                         {customer.address}
                       </p>
                     )}
