@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
 
@@ -32,8 +33,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (isMounted) {
-        // Root path is always authorized as the dashboard
-        const isAuthorized = !!session || isPublicRoute(pathname) || pathname === "/";
+        const isPublic = isPublicRoute(pathname);
+        const isAuthorized = !!session || isPublic;
+        
+        if (!isAuthorized && !loading) {
+          router.push("/login");
+        }
+        
         setAuthorized(isAuthorized);
         setLoading(false);
       }
@@ -44,9 +50,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (isMounted) {
-          const isAuthorized = !!session || isPublicRoute(pathname) || pathname === "/";
+          const isAuthorized = !!session || isPublicRoute(pathname);
           setAuthorized(isAuthorized);
           setLoading(false);
+          
+          if (!isAuthorized) {
+            router.push("/login");
+          }
         }
       }
     );
@@ -71,9 +81,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Smart Fallback: Ensures content renders if loading is done, even if auth hasn't flipped yet.
-  // This prevents white screens while trusting middleware to handle redirects.
-  if (isPublicRoute(pathname) || authorized || !loading) {
+  if (isPublicRoute(pathname) || authorized) {
     return <>{children}</>;
   }
 
