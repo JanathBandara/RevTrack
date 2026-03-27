@@ -56,80 +56,99 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [updateActivity]);
 
   useEffect(() => {
-    async function checkAuth() {
-      // 1. Priority Routes: Reset Password & Onboarding (Direct Check)
-      if (pathname === "/reset-password" || pathname === "/onboarding") {
-        setAuthorized(true);
-        setLoading(false);
-        return;
-      }
+    // 1. Synchronous Public Check: Immediate resolution for public routes
+    if (isPublicRoute(pathname)) {
+      setAuthorized(true);
+      setLoading(false);
+      return;
+    }
 
-      try {
+    let isMounted = true;
+    
+    // 2. Timeout Fallback: 5-second timer to prevent infinite spinner
+    const fallbackTimer = setTimeout(async () => {
+      if (isMounted && !authorized) {
+        console.warn("Auth check taking too long, performing fallback check");
         const { data: { session } } = await supabase.auth.getSession();
-
-        // 2. Hash-based dynamic checks: Recovery & Invite
-        const hash = window.location.hash;
-        if (hash && hash.includes("type=invite")) {
-          // If this is an invitation, redirect to onboarding immediately
-          router.push("/onboarding");
-          setAuthorized(true);
-          setLoading(false);
-          return;
-        }
-
-        if (hash && hash.includes("type=recovery")) {
-          setAuthorized(true);
-          setLoading(false);
-          return;
-        }
-
-        // 3. Public routes (fallthrough)
-        if (isPublicRoute(pathname)) {
-          setAuthorized(true);
-          setLoading(false);
-          return;
-        }
-
-        // 4. Session enforcement
         if (!session) {
+          router.push("/login");
+          setLoading(false);
+        }
+      }
+    }, 5000);
+
+    async function checkAuth() {
+      try {
+        // Double check if we already resolved to authorized while waiting
+        if (!isMounted) return;
+
+        // 3. Initial Session Check
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        
+        if (sessionError || !session) {
+          // Check if this is a recovery or invite flow even if session is missing
+          const hash = window.location.hash;
+          if (hash && (hash.includes("type=recovery") || hash.includes("type=invite"))) {
+             if (hash.includes("type=invite")) {
+               router.push("/onboarding");
+             }
+             setAuthorized(true);
+             setLoading(false);
+             return;
+          }
+          
           router.push("/login");
           setLoading(false);
           return;
         }
 
-        // 5. Onboarding completion check
-        const { data: profile } = await supabase
+        // 4. Profile & Onboarding Check (for authenticated users)
+        const { data: profile, error: profileError } = await supabase
           .from('profiles')
           .select('workshop_id')
           .single();
 
-        if (!profile?.workshop_id && pathname !== "/onboarding") {
-          router.push("/onboarding");
-          setLoading(false);
-          return;
-        }
-
-        // 6. Inactivity timeout (only for authenticated, onboarded users)
-        const lastActive = localStorage.getItem(LAST_ACTIVE_KEY);
-        const now = Date.now();
-
-        if (lastActive) {
-          const timeElapsed = now - parseInt(lastActive, 10);
-          if (timeElapsed > SESSION_TIMEOUT_MS) {
-            console.log("Session timed out due to 24h inactivity");
-            await logout();
+        if (profileError || !profile?.workshop_id) {
+          if (pathname !== "/onboarding") {
+            router.push("/onboarding");
+            setLoading(false);
             return;
           }
         }
 
-        // Update activity on successful auth check
-        updateActivity();
-        setAuthorized(true);
+        // 5. Inactivity timeout (only for authenticated, onboarded users)
+        const lastActive = localStorage.getItem(LAST_ACTIVE_KEY);
+        const now = Date.now();
+
+        if (lastActive) {
+          try {
+            const timeElapsed = now - parseInt(lastActive, 10);
+            if (timeElapsed > SESSION_TIMEOUT_MS) {
+              console.log("Session timed out due to 24h inactivity");
+              await logout();
+              return;
+            }
+          } catch (e) {
+            console.error("Error parsing lastActive, treating as active:", e);
+            // Treat as active if corrupted
+          }
+        }
+
+        // 6. Final success: Update activity and authorize
+        if (isMounted) {
+          updateActivity();
+          setAuthorized(true);
+        }
       } catch (error) {
         console.error("Auth check error:", error);
-        router.push("/login");
+        if (isMounted && !isPublicRoute(pathname)) {
+          router.push("/login");
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          clearTimeout(fallbackTimer);
+          setLoading(false);
+        }
       }
     }
 
@@ -137,14 +156,14 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        if (!isMounted) return;
+
         const currentHash = window.location.hash;
 
         // Stop listener redirects for sensitive routes or invite flows
         if (
           pathname === "/reset-password" || 
           pathname === "/onboarding" ||
-          window.location.pathname === "/reset-password" ||
-          window.location.pathname === "/onboarding" ||
           currentHash.includes("type=recovery") ||
           currentHash.includes("type=invite")
         ) {
@@ -160,10 +179,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
           if (!profile?.workshop_id) {
              router.push("/onboarding");
+             setLoading(false);
              return;
           }
 
-          // Only authorize if NOT on a public route (this avoids unwanted redirects/flashes)
+          // Only authorize if NOT on a public route
           if (!isPublicRoute(pathname)) {
             setAuthorized(true);
             setLoading(false);
@@ -175,12 +195,17 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           if (!isPublicRoute(pathname)) {
             router.push("/login");
           }
+          setLoading(false);
         }
       },
     );
 
-    return () => subscription.unsubscribe();
-  }, [pathname, router, isPublicRoute, logout, updateActivity]);
+    return () => {
+      isMounted = false;
+      clearTimeout(fallbackTimer);
+      subscription.unsubscribe();
+    };
+  }, [pathname, router, isPublicRoute, logout, updateActivity, authorized]);
 
   // Handle root redirect for unauthenticated users
   useEffect(() => {
