@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const token_hash = searchParams.get("token_hash");
   const type = searchParams.get("type");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const next = searchParams.get("next") ?? "/";
 
   const supabase = await createClient();
 
@@ -26,14 +26,18 @@ export async function GET(request: Request) {
   }
 
   // Error fallback
-  return NextResponse.redirect(new URL("/login?error=auth_failed", request.url));
+  return NextResponse.redirect(
+    new URL("/login?error=auth_failed", request.url),
+  );
 }
 
 function redirectToNext(request: Request, origin: string, next: string) {
   const forwardedHost = request.headers.get("x-forwarded-host");
   const isLocalEnv = process.env.NODE_ENV === "development";
-  
+
   if (isLocalEnv) return NextResponse.redirect(`${origin}${next}`);
-  if (forwardedHost) return NextResponse.redirect(`https://${forwardedHost}${next}`);
+  if (forwardedHost) {
+    return NextResponse.redirect(`https://${forwardedHost}${next}`);
+  }
   return NextResponse.redirect(`${origin}${next}`);
 }

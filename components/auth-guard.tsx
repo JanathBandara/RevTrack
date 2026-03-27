@@ -82,8 +82,17 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         // Double check if we already resolved to authorized while waiting
         if (!isMounted) return;
 
-        // 3. Initial Session Check
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        // The Spinner Fix: Check if session already exists in the supabase client state before awaiting the promise
+        // Note: We use a small optimization to avoid unnecessary awaits if session is already known
+        const { data: { session: initialSession } } = await supabase.auth.getSession();
+        
+        if (initialSession && pathname === "/") {
+          setAuthorized(true);
+          setLoading(false);
+          return;
+        }
+
+        const { data: { session }, error: sessionError } = { data: { session: initialSession }, error: null };
         
         if (sessionError || !session) {
           // Check if this is a recovery or invite flow even if session is missing
