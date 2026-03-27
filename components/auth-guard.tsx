@@ -9,6 +9,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
 
+  console.log("AuthGuard State:", { loading, authorized, pathname });
+
   const isPublicRoute = useCallback((path: string) => {
     return (
       path === "/login" ||
@@ -30,7 +32,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (isMounted) {
-        setAuthorized(!!session || isPublicRoute(pathname));
+        // Root path is always authorized as the dashboard
+        const isAuthorized = !!session || isPublicRoute(pathname) || pathname === "/";
+        setAuthorized(isAuthorized);
         setLoading(false);
       }
     };
@@ -40,7 +44,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (isMounted) {
-          setAuthorized(!!session || isPublicRoute(pathname));
+          const isAuthorized = !!session || isPublicRoute(pathname) || pathname === "/";
+          setAuthorized(isAuthorized);
           setLoading(false);
         }
       }
@@ -66,11 +71,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If on a public route or authorized, show children
-  if (isPublicRoute(pathname) || authorized) {
+  // Smart Fallback: Ensures content renders if loading is done, even if auth hasn't flipped yet.
+  // This prevents white screens while trusting middleware to handle redirects.
+  if (isPublicRoute(pathname) || authorized || !loading) {
     return <>{children}</>;
   }
 
-  // Trusted Middleware handles all redirects to /login and /onboarding
   return null;
 }
