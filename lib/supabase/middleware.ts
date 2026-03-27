@@ -67,8 +67,7 @@ export async function updateSession(request: NextRequest) {
 
         if (!profile) {
             // Uninvited User: Authenticated via provider but not whitelisted in DB
-            console.log(`User: ${user.email}, NO PROFILE, Redirecting to: /login?error=access_denied`);
-            await supabase.auth.signOut();
+            console.log(`User: ${user.id}, NO PROFILE, Redirecting to: /login?error=access_denied`);
             
             const url = request.nextUrl.clone();
             url.pathname = "/login";
@@ -76,14 +75,7 @@ export async function updateSession(request: NextRequest) {
             
             const redirectResponse = NextResponse.redirect(url);
             
-            // Explicitly delete any Supabase auth cookies in the new response
-            request.cookies.getAll().forEach(cookie => {
-                if (cookie.name.startsWith('sb-')) {
-                    redirectResponse.cookies.delete(cookie.name);
-                }
-            });
-            
-            // Copy any freshly mutated cookies from supabaseResponse (e.g. max-age=0 from signOut)
+            // Copy any fresh cookies from supabaseResponse
             supabaseResponse.cookies.getAll().forEach((cookie) => {
                 redirectResponse.cookies.set(cookie.name, cookie.value);
             });
