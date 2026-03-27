@@ -45,15 +45,19 @@ export default async function PublicInvoicePage(props: {
         vehicleReg={vehicle?.reg_number || ""}
       />
 
-      <div className="max-w-[794px] mx-auto bg-white shadow-xl min-h-[1123px] p-6 md:p-12 print:shadow-none print:w-full print:max-w-none print:p-0">
-        <InvoiceComponent
-          job={job as any}
-          customer={customer}
-          vehicle={vehicle}
-          invoiceItems={invoiceItems}
-          discountAmount={discountAmount}
-          workshop={workshop}
-        />
+      <div className="w-full overflow-x-auto overflow-y-hidden pb-8">
+        <div className="min-w-[800px] md:min-w-full">
+          <div className="max-w-[794px] mx-auto bg-white shadow-xl min-h-[1123px] p-6 md:p-12 print:shadow-none print:w-full print:max-w-none print:p-0">
+            <InvoiceComponent
+              job={job as any}
+              customer={customer}
+              vehicle={vehicle}
+              invoiceItems={invoiceItems}
+              discountAmount={discountAmount}
+              workshop={workshop}
+            />
+          </div>
+        </div>
       </div>
       
       <div className="max-w-[794px] mx-auto mt-8 text-center text-slate-400 text-[10px] print:hidden">
