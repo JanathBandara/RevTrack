@@ -55,7 +55,7 @@ export function InvoiceComponent({
     .reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
 
   return (
-    <div className="text-black bg-white font-sans leading-snug p-4 md:p-8" style={{ color: '#000000', fontFamily: 'Inter, Helvetica, sans-serif', lineHeight: '1.2' }}>
+    <div className="text-black bg-white font-sans leading-snug p-8" style={{ color: '#000000', fontFamily: 'Inter, Helvetica, sans-serif', lineHeight: '1.2' }}>
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           @page { size: auto; margin: 0; }
@@ -66,30 +66,30 @@ export function InvoiceComponent({
       `}} />
       <div className="max-w-4xl mx-auto">
         {/* Header Branding */}
-        <div className="flex flex-col md:flex-row md:justify-between items-start mb-6 border-b-[0.5pt] border-black pb-4">
+        <div className="flex justify-between items-start mb-6 border-b-[0.5pt] border-black pb-4">
           <div className="flex items-center gap-4">
             {workshop?.logo_url && (
               <img 
                 src={workshop.logo_url} 
                 alt={workshop.shop_name || "Logo"} 
-                className="h-10 w-10 md:h-12 md:w-12 object-contain"
+                className="h-12 w-12 object-contain"
               />
             )}
             <div>
-              <h1 className="text-[16pt] md:text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
+              <h1 className="text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
                 {workshop?.shop_name || "Workshop Invoice"}
               </h1>
-              <p className="text-[7pt] md:text-[8pt] text-gray-500 uppercase tracking-widest font-semibold">Workshop Invoice</p>
+              <p className="text-[8pt] text-gray-500 uppercase tracking-widest font-semibold">Workshop Invoice</p>
             </div>
           </div>
-          <div className="text-left md:text-right mt-4 md:mt-0">
-            <h2 className="text-[12pt] md:text-[14pt] font-black uppercase tracking-tighter text-gray-300">Official Invoice</h2>
+          <div className="text-right">
+            <h2 className="text-[14pt] font-black uppercase tracking-tighter text-gray-300">Official Invoice</h2>
             {workshop?.phone && <p className="text-[8pt] text-gray-500 mt-1">{workshop.phone}</p>}
             {workshop?.address && <p className="text-[8pt] text-gray-500">{workshop.address}</p>}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 mb-6 text-[11pt]">
+        <div className="grid grid-cols-2 gap-12 mb-6 text-[11pt]">
           <div className="space-y-0.5">
             <h3 className="font-bold uppercase text-[8pt] tracking-widest mb-1.5 border-b border-black pb-0.5 w-fit">Customer</h3>
             <p className="font-semibold">{customer?.name}</p>
@@ -114,34 +114,32 @@ export function InvoiceComponent({
           <p className="leading-tight">"{job.complaint}"</p>
         </div>
 
-        <div className="overflow-x-auto w-full mb-4">
-          <table className="w-full text-[11pt] border-collapse min-w-[600px] md:min-w-0">
-            <thead>
-              <tr className="border-y-[0.5pt] border-black">
-                <th className="text-left py-2 px-2 font-bold uppercase text-[8pt]">Description</th>
-                <th className="text-center py-2 px-2 font-bold uppercase text-[8pt] w-20 whitespace-nowrap">Type</th>
-                <th className="text-center py-2 px-2 font-bold uppercase text-[8pt] w-12 whitespace-nowrap">Qty</th>
-                <th className="text-right py-2 px-2 font-bold uppercase text-[8pt] w-28 whitespace-nowrap">Unit Price</th>
-                <th className="text-right py-2 px-2 font-bold uppercase text-[8pt] w-28 whitespace-nowrap">Total</th>
+        <table className="w-full text-[11pt] mb-4 border-collapse">
+          <thead>
+            <tr className="border-y-[0.5pt] border-black">
+              <th className="text-left py-2 px-2 font-bold uppercase text-[8pt]">Description</th>
+              <th className="text-center py-2 px-2 font-bold uppercase text-[8pt] w-24">Type</th>
+              <th className="text-center py-2 px-2 font-bold uppercase text-[8pt] w-16">Qty</th>
+              <th className="text-right py-2 px-2 font-bold uppercase text-[8pt] w-32">Unit Price</th>
+              <th className="text-right py-2 px-2 font-bold uppercase text-[8pt] w-32">Total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y-[0.2pt] divide-black/10">
+            {invoiceItems.map((item) => (
+              <tr key={item.id}>
+                <td className="py-2.5 px-2 align-top">{item.description}</td>
+                <td className="text-center py-2.5 px-2 align-top text-[9pt] uppercase text-gray-500">{item.type}</td>
+                <td className="text-center py-2.5 px-2 align-top">{formatNumber(item.quantity)}</td>
+                <td className="text-right py-2.5 px-2 align-top">
+                  {formatCurrency(item.unit_price)}
+                </td>
+                <td className="text-right py-2.5 px-2 align-top font-medium">
+                  {formatCurrency(item.quantity * item.unit_price)}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y-[0.2pt] divide-black/10">
-              {invoiceItems.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-2.5 px-2 align-top break-words min-w-[200px]">{item.description}</td>
-                  <td className="text-center py-2.5 px-2 align-top text-[9pt] uppercase text-gray-500 whitespace-nowrap">{item.type}</td>
-                  <td className="text-center py-2.5 px-2 align-top whitespace-nowrap">{formatNumber(item.quantity)}</td>
-                  <td className="text-right py-2.5 px-2 align-top whitespace-nowrap">
-                    {formatCurrency(item.unit_price)}
-                  </td>
-                  <td className="text-right py-2.5 px-2 align-top font-medium whitespace-nowrap">
-                    {formatCurrency(item.quantity * item.unit_price)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
 
         <div className="flex justify-end pt-2" style={{ breakInside: 'avoid' }}>
           <div className="w-72 space-y-1 text-[11pt]">
