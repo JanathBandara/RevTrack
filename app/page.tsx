@@ -56,18 +56,29 @@ export default async function DashboardPage() {
     return sum;
   }, 0);
 
+  const formattedDate = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date());
+
   return (
     <WorkshopLayout workshopSettings={context?.settings}>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
-            Dashboard
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Welcome back. Here&apos;s what&apos;s happening in your workshop
-            today.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-1">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+              Dashboard
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Welcome back. Here&apos;s what&apos;s happening in your workshop today.
+            </p>
+          </div>
+          <div className="text-sm font-medium text-muted-foreground pb-1">
+            {formattedDate}
+          </div>
         </div>
 
         {/* Stats Grid */}
