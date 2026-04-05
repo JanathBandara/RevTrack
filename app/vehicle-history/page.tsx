@@ -13,6 +13,7 @@ import { AlertCircle, Car, Clock, MapPin, Search } from "lucide-react";
 import { useVehicles } from "@/src/hooks/useVehicles";
 import { useVehicleJobs } from "@/src/hooks/useVehicleJobs";
 import { formatCurrency } from "@/lib/formatters";
+import { InspectionPhotoViewer } from "@/components/inspection-photo-viewer";
 
 export default function VehicleHistoryPage() {
   const [searchReg, setSearchReg] = useState("");
@@ -287,6 +288,10 @@ export default function VehicleHistoryPage() {
                                         </p> */
                                         }
                                       </div>
+                                      <InspectionPhotoViewer
+                                        photos={job.inspection_photos}
+                                        jobNumber={job.job_number}
+                                      />
                                     </div>
 
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm pt-3 border-t border-border">
