@@ -70,6 +70,7 @@ import {
   type JobStatus,
 } from "@/lib/data";
 import { InvoiceComponent } from "@/components/invoice-component";
+import { InspectionPhotoViewer } from "@/components/inspection-photo-viewer";
 
 const statusConfig: Record<
   JobStatus,
@@ -356,16 +357,58 @@ export default function JobDetailPage() {
   };
 
   const handleCancel = async () => {
+    console.log("Full Job Object:", job);
     try {
       setIsSaving(true);
+
+      // 1. Storage Cleanup - Fresh fetch to bypass stale local state
+      try {
+        const { data: freshJob } = await supabase
+          .from("job")
+          .select("inspection_photos")
+          .eq("id", id)
+          .single() as any;
+
+        const photos: string[] = freshJob?.inspection_photos || [];
+        console.log("Fresh inspection_photos from DB:", photos);
+
+        // Extract the relative storage path (everything after "inspection-photos/")
+        const paths = photos
+          .map((url: string) => url.split("inspection-photos/").pop())
+          .filter(Boolean) as string[];
+
+        console.log("Paths identified for deletion:", paths);
+
+        if (paths.length > 0) {
+          const { error: removeError } = await supabase.storage
+            .from("inspection-photos")
+            .remove(paths);
+
+          if (removeError) {
+            console.warn("Storage removal warning:", removeError);
+          } else {
+            console.log("Storage cleanup successful.");
+          }
+        } else {
+          console.log("No photos in DB to delete from storage.");
+        }
+      } catch (storageErr) {
+        console.error("Storage cleanup failed:", storageErr);
+        // Continue to DB update — job must be cancelled regardless
+      }
+
+      // 2. Update Database: set status to CANCELLED and clear photos array
       const { error } = await supabase
         .from("job")
-        .update({ status: "CANCELLED" })
+        .update({
+          status: "CANCELLED",
+          inspection_photos: [],
+        } as any)
         .eq("id", id);
 
       if (error) throw error;
 
-      toast.success("Job cancelled successfully");
+      toast.success("Job cancelled and inspection photos removed.");
       refreshJob();
     } catch (err: any) {
       console.error("Error cancelling job:", err);
@@ -545,6 +588,10 @@ export default function JobDetailPage() {
                 >
                   {status.label}
                 </Badge>
+                <InspectionPhotoViewer
+                  photos={job.inspection_photos || null}
+                  jobNumber={job.job_number}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">

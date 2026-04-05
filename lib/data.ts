@@ -43,6 +43,7 @@ export interface Job {
   scheduled_date: Date;
   mechanic_notes: string;
   job_number: string;
+  inspection_photos?: string[];
   completed_date: Date | null;
   created_at: Date;
   updated_at: Date;

@@ -85,11 +85,13 @@ export function InspectionPhotoViewer({
             >
               <X className="h-6 w-6" />
             </button>
-            <img
-              src={selectedPhoto || ""}
-              alt="Full size inspection"
-              className="max-w-full max-h-full object-contain shadow-2xl animate-in zoom-in-95 duration-200"
-            />
+            {selectedPhoto && (
+              <img
+                src={selectedPhoto}
+                alt="Full size inspection"
+                className="max-w-full max-h-full object-contain shadow-2xl animate-in zoom-in-95 duration-200"
+              />
+            )}
           </div>
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-white/70 text-sm font-medium tracking-wide">
              Click outside or press X to close
