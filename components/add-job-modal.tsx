@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Car, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,7 @@ export function AddJobModal() {
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [workshopId, setWorkshopId] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Photo states
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -398,10 +399,14 @@ export function AddJobModal() {
                         const newFiles = [...selectedFiles];
                         newFiles.splice(index, 1);
                         setSelectedFiles(newFiles);
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = "";
+                        }
                       }}
-                      className="absolute top-1 right-1 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-1 right-1 w-8 h-8 flex items-center justify-center bg-destructive text-destructive-foreground rounded-full shadow-lg border-2 border-background transition-colors active:scale-95"
+                      aria-label="Remove photo"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
                 ))}
@@ -424,6 +429,7 @@ export function AddJobModal() {
               </Button>
               <input
                 id="photo-upload"
+                ref={fileInputRef}
                 type="file"
                 multiple
                 accept="image/*"
@@ -431,9 +437,15 @@ export function AddJobModal() {
                   const files = Array.from(e.target.files || []);
                   if (selectedFiles.length + files.length > 10) {
                     toast.error("Maximum 10 photos allowed per job");
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = "";
+                    }
                     return;
                   }
                   setSelectedFiles([...selectedFiles, ...files]);
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = "";
+                  }
                 }}
                 className="hidden"
               />

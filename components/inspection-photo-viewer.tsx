@@ -41,6 +41,7 @@ export function InspectionPhotoViewer({
           </Button>
         </DialogTrigger>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-card border-border">
+          <DialogTitle className="sr-only">Inspection Photo Gallery</DialogTitle>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl font-bold">
               <Camera className="h-5 w-5 text-primary" />
@@ -76,6 +77,7 @@ export function InspectionPhotoViewer({
         onOpenChange={(open) => !open && setSelectedPhoto(null)}
       >
         <DialogContent className="max-w-[95vw] lg:max-w-screen-xl p-0 overflow-hidden bg-black/95 border-none dark">
+          <DialogTitle className="sr-only">Full Size Inspection Photo</DialogTitle>
           <div className="relative w-full h-[80vh] flex items-center justify-center p-4">
             <button
               onClick={() => setSelectedPhoto(null)}
