@@ -277,13 +277,13 @@ export default function SettingsPage() {
   return (
     <WorkshopLayout>
       <div className="max-w-4xl mx-auto space-y-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight">Workshop Settings</h1>
-              <p className="text-muted-foreground mt-2">Manage your business profile and invoice preferences.</p>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Workshop Settings</h1>
+              <p className="text-muted-foreground mt-1 text-sm">Manage your business profile and invoice preferences.</p>
             </div>
             {isDirty && (
-              <div className="bg-primary/10 text-primary border border-primary/20 px-3 py-1 rounded-full text-xs font-bold uppercase animate-pulse">
+              <div className="self-start sm:self-auto bg-primary/10 text-primary border border-primary/20 px-3 py-1 rounded-full text-xs font-bold uppercase animate-pulse whitespace-nowrap">
                 Unsaved Changes
               </div>
             )}
@@ -460,7 +460,7 @@ export default function SettingsPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="taxRate">Default Tax Rate (%)</Label>
-                <div className="flex items-center gap-2 max-w-[120px]">
+                <div className="flex items-center gap-2 w-full max-w-[160px]">
                   <Input 
                     id="taxRate" 
                     type="number" 
@@ -469,8 +469,9 @@ export default function SettingsPage() {
                     min="0"
                     max="100"
                     step="0.01"
+                    className="min-w-0"
                   />
-                  <span className="text-sm font-medium">%</span>
+                  <span className="text-sm font-medium shrink-0">%</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   Default tax applied to new invoices.
@@ -550,15 +551,16 @@ export default function SettingsPage() {
           </Card>
 
           <Card className="border-primary/20 bg-primary/5">
-             <CardContent className="pt-6 flex justify-between items-center">
+             <CardContent className="pt-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                 <div className="text-sm text-primary/80 font-medium">
                    Don't forget to save your changes.
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <Button 
                     variant="ghost" 
                     onClick={handleDiscard} 
                     disabled={loading || uploading || !isDirty}
+                    className="w-full sm:w-auto"
                   >
                     Discard Changes
                   </Button>
@@ -566,7 +568,7 @@ export default function SettingsPage() {
                     onClick={handleSave} 
                     disabled={loading || uploading || !isDirty} 
                     className={cn(
-                      "px-8 shadow-lg transition-all duration-300",
+                      "w-full sm:w-auto px-8 shadow-lg transition-all duration-300",
                       isDirty ? "shadow-primary/40 scale-105" : "shadow-primary/20"
                     )}
                   >
