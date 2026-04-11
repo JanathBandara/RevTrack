@@ -126,7 +126,7 @@ function SidebarContent({
               RevTrack <span className="text-[10px] font-normal opacity-70">by Nexum</span>
             </span>
             <span className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider">
-              Professional Workshop Management
+              Workshop Management
             </span>
           </div>
         )}
