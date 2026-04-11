@@ -129,8 +129,12 @@ export default function CalendarPage() {
     );
   }
 
+  // Active statuses only — CANCELLED jobs are permanently deleted, this is a safety filter
+  const ACTIVE_STATUSES: JobStatus[] = ["PENDING", "IN_PROGRESS", "WAITING_PARTS", "COMPLETED", "DELIVERED"];
+  const activeJobs = jobs.filter((job) => ACTIVE_STATUSES.includes(job.status));
+
   // Group jobs by date
-  const jobsByDate = jobs.reduce(
+  const jobsByDate = activeJobs.reduce(
     (acc, job) => {
       if (!job.scheduled_date) return acc;
       
@@ -204,9 +208,9 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        {/* Status Legend */}
+        {/* Status Legend — excludes CANCELLED since those jobs are permanently deleted */}
         <div className="flex flex-wrap gap-x-6 gap-y-2 px-1">
-          {Object.entries(statusConfig).map(([key, config]) => (
+          {(Object.entries(statusConfig) as [JobStatus, typeof statusConfig[JobStatus]][]).filter(([key]) => key !== "CANCELLED").map(([key, config]) => (
             <div key={key} className="flex items-center gap-2">
               <div
                 className={cn(
