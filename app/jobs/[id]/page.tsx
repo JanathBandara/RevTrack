@@ -361,16 +361,20 @@ export default function JobDetailPage() {
     try {
       setIsSaving(true);
 
-      // 1. Storage Cleanup - List bucket directly, no reliance on DB URLs
+      // 1. Storage Cleanup - Extract precise path from the stored public URL
       try {
-        const { data: files } = await supabase.storage
-          .from("inspection-photos")
-          .list(id);
+        const photos: string[] = job?.inspection_photos || [];
+        const pathsToDelete = photos
+          .map((url) => {
+            // Split on the full Supabase public URL fragment to avoid double-bucket issues
+            const parts = url.split("/storage/v1/object/public/inspection-photos/");
+            return parts.length > 1 ? parts[1] : null;
+          })
+          .filter(Boolean) as string[];
 
-        if (files && files.length > 0) {
-          const pathsToDelete = files.map((file) => `${id}/${file.name}`);
-          console.log("Nexum Debug - Deleting these paths:", pathsToDelete);
+        console.log("Nexum Debug - Absolute Paths to Delete:", pathsToDelete);
 
+        if (pathsToDelete.length > 0) {
           const { error: delError } = await supabase.storage
             .from("inspection-photos")
             .remove(pathsToDelete);

@@ -205,7 +205,7 @@ export function AddJobModal() {
           }
 
           const filename = `damage_${Date.now()}_${i}.jpg`;
-          const path = `inspection-photos/${jobId}/${filename}`;
+          const path = `${jobId}/${filename}`;
 
           const { error: uploadError } = await supabase.storage
             .from("inspection-photos")
