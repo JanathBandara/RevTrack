@@ -300,9 +300,9 @@ export default function VehicleHistoryPage() {
                                           Date
                                         </p>
                                         <p className="font-semibold mt-1">
-                                          {job.scheduled_date
+                                          {job.completed_date
                                             ? new Date(
-                                              job.scheduled_date,
+                                              job.completed_date,
                                             ).toLocaleDateString()
                                             : "Scheduled"}
                                         </p>

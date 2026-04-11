@@ -401,13 +401,17 @@ export default function JobDetailPage() {
               ? previousJobs[0].mileage_in
               : null;
 
-          const { error: vehicleUpdateErr } = await supabase
-            .from("vehicle")
-            .update({ current_mileage: previousMileage } as any)
-            .eq("id", job.vehicle_id);
+          // Only update the vehicle if a previous mileage record was found.
+          // If this was the vehicle's only job, skip the update and leave current_mileage as-is.
+          if (previousMileage !== null) {
+            const { error: vehicleUpdateErr } = await supabase
+              .from("vehicle")
+              .update({ current_mileage: previousMileage } as any)
+              .eq("id", job.vehicle_id);
 
-          if (vehicleUpdateErr) {
-            console.error("Error rolling back vehicle mileage:", vehicleUpdateErr);
+            if (vehicleUpdateErr) {
+              console.error("Error rolling back vehicle mileage:", vehicleUpdateErr);
+            }
           }
         }
       }
