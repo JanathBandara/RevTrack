@@ -361,40 +361,25 @@ export default function JobDetailPage() {
     try {
       setIsSaving(true);
 
-      // 1. Storage Cleanup - Fresh fetch to bypass stale local state
+      // 1. Storage Cleanup - List bucket directly, no reliance on DB URLs
       try {
-        const { data: freshJob } = await supabase
-          .from("job")
-          .select("inspection_photos")
-          .eq("id", id)
-          .single() as any;
+        const { data: files } = await supabase.storage
+          .from("inspection-photos")
+          .list(id);
 
-        const photos: string[] = freshJob?.inspection_photos || [];
-        console.log("Fresh inspection_photos from DB:", photos);
+        if (files && files.length > 0) {
+          const pathsToDelete = files.map((file) => `${id}/${file.name}`);
+          console.log("Nexum Debug - Deleting these paths:", pathsToDelete);
 
-        // Extract the relative storage path (everything after "inspection-photos/")
-        const paths = photos
-          .map((url: string) => url.split("inspection-photos/").pop())
-          .filter(Boolean) as string[];
-
-        console.log("Paths identified for deletion:", paths);
-
-        if (paths.length > 0) {
-          const { error: removeError } = await supabase.storage
+          const { error: delError } = await supabase.storage
             .from("inspection-photos")
-            .remove(paths);
+            .remove(pathsToDelete);
 
-          if (removeError) {
-            console.warn("Storage removal warning:", removeError);
-          } else {
-            console.log("Storage cleanup successful.");
-          }
-        } else {
-          console.log("No photos in DB to delete from storage.");
+          if (delError) throw delError;
+          console.log("Nexum Debug - Deletion successful");
         }
-      } catch (storageErr) {
-        console.error("Storage cleanup failed:", storageErr);
-        // Continue to DB update — job must be cancelled regardless
+      } catch (err) {
+        console.error("Nexum Debug - Cleanup failed:", err);
       }
 
       // 2. Update Database: set status to CANCELLED and clear photos array
