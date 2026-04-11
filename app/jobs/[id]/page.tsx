@@ -357,52 +357,74 @@ export default function JobDetailPage() {
   };
 
   const handleCancel = async () => {
-    console.log("Full Job Object:", job);
+    if (!job) return;
     try {
       setIsSaving(true);
 
-      // 1. Storage Cleanup - Extract precise path from the stored public URL
+      // 1. Storage Cleanup — delete inspection photos from storage before touching the DB
       try {
-        const photos: string[] = job?.inspection_photos || [];
+        const photos: string[] = job.inspection_photos || [];
         const pathsToDelete = photos
           .map((url) => {
-            // Split on the full Supabase public URL fragment to avoid double-bucket issues
             const parts = url.split("/storage/v1/object/public/inspection-photos/");
             return parts.length > 1 ? parts[1] : null;
           })
           .filter(Boolean) as string[];
 
-        console.log("Nexum Debug - Absolute Paths to Delete:", pathsToDelete);
-
         if (pathsToDelete.length > 0) {
           const { error: delError } = await supabase.storage
             .from("inspection-photos")
             .remove(pathsToDelete);
-
-          if (delError) throw delError;
-          console.log("Nexum Debug - Deletion successful");
+          if (delError) console.error("Storage cleanup error (non-fatal):", delError);
         }
-      } catch (err) {
-        console.error("Nexum Debug - Cleanup failed:", err);
+      } catch (storageErr) {
+        console.error("Storage cleanup failed (non-fatal):", storageErr);
       }
 
-      // 2. Update Database: set status to CANCELLED and clear photos array
-      const { error } = await supabase
+      // 2. Mileage Rollback — only if this job recorded a mileage_in
+      if (job.vehicle_id && job.mileage_in != null) {
+        // Find the most recent OTHER job for this vehicle (ordered by created_at desc)
+        const { data: previousJobs, error: prevJobErr } = await supabase
+          .from("job")
+          .select("mileage_in, created_at")
+          .eq("vehicle_id", job.vehicle_id)
+          .neq("id", id)
+          .not("mileage_in", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (prevJobErr) {
+          console.error("Error fetching previous job for mileage rollback:", prevJobErr);
+        } else {
+          const previousMileage =
+            previousJobs && previousJobs.length > 0
+              ? previousJobs[0].mileage_in
+              : null;
+
+          const { error: vehicleUpdateErr } = await supabase
+            .from("vehicle")
+            .update({ current_mileage: previousMileage } as any)
+            .eq("id", job.vehicle_id);
+
+          if (vehicleUpdateErr) {
+            console.error("Error rolling back vehicle mileage:", vehicleUpdateErr);
+          }
+        }
+      }
+
+      // 3. Hard-delete the job record from the database
+      const { error: deleteErr } = await supabase
         .from("job")
-        .update({
-          status: "CANCELLED",
-          inspection_photos: [],
-        } as any)
+        .delete()
         .eq("id", id);
 
-      if (error) throw error;
+      if (deleteErr) throw deleteErr;
 
-      toast.success("Job cancelled and inspection photos removed.");
-      refreshJob();
+      toast.success("Job deleted and vehicle mileage rolled back.");
+      router.push("/jobs");
     } catch (err: any) {
-      console.error("Error cancelling job:", err);
+      console.error("Error deleting job:", err);
       toast.error(`Error: ${err.message}`);
-    } finally {
       setIsSaving(false);
     }
   };
@@ -686,11 +708,12 @@ export default function JobDetailPage() {
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>
-                        Are you absolutely sure?
+                        Permanently delete this job?
                       </AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will mark this job as cancelled. This action cannot
-                        be easily undone.
+                        This will permanently delete Job {job.job_number} and
+                        roll back the vehicle&apos;s mileage record. This action{" "}
+                        <strong>cannot be undone</strong>.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -699,7 +722,7 @@ export default function JobDetailPage() {
                         onClick={handleCancel}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       >
-                        Yes, cancel job
+                        Yes, delete job
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
