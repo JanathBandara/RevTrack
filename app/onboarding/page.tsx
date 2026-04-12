@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export default function OnboardingPage() {
     const [fullName, setFullName] = useState("");
     const [workshopName, setWorkshopName] = useState("");
     const [phone, setPhone] = useState("");
-    const [email, setEmail] = useState("");
+    const [userEmail, setUserEmail] = useState("");
     const [address, setAddress] = useState("");
     const [logoUrl, setLogoUrl] = useState<string | null>(null);
     const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -54,6 +54,13 @@ export default function OnboardingPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
+
+    // Load the authenticated user's email on mount
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data: { user } }) => {
+            if (user?.email) setUserEmail(user.email);
+        });
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -75,11 +82,6 @@ export default function OnboardingPage() {
             return;
         }
 
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
-            toast.error("Please enter a valid email address");
-            return;
-        }
 
         if (!address || address.trim().length < 5) {
             toast.error("Address must be at least 5 characters");
@@ -188,7 +190,7 @@ export default function OnboardingPage() {
                     workshop_id: newWorkshopId,
                     shop_name: workshopName,
                     phone: phone,
-                    email: email,
+                    email: userEmail,
                     address: address,
                     logo_url: finalLogoUrl,
                 });
@@ -329,24 +331,15 @@ export default function OnboardingPage() {
                                     </div>
                                 </div>
                                 <div className="space-y-3">
-                                    <Label htmlFor="email">
-                                        Business Email{" "}
-                                        <span className="text-destructive">
-                                            *
-                                        </span>
-                                    </Label>
+                                    <Label htmlFor="email">Business Email (Read-only)</Label>
                                     <div className="relative">
                                         <Mail className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                                         <Input
                                             id="email"
                                             type="email"
-                                            placeholder="contact@shop.com"
-                                            value={email}
-                                            onChange={(e) =>
-                                                setEmail(e.target.value)}
-                                            className="pl-10 h-11"
-                                            disabled={loading}
-                                            required
+                                            value={userEmail}
+                                            disabled
+                                            className="pl-10 h-11 bg-muted/50"
                                         />
                                     </div>
                                 </div>
@@ -536,7 +529,7 @@ export default function OnboardingPage() {
                             type="submit"
                             className="w-full h-12 text-base font-semibold shadow-lg shadow-primary/20 transition-all"
                             disabled={loading || uploading || !fullName || !workshopName || !phone ||
-                                !email || !address || !password ||
+                                !address || !password ||
                                 !confirmPassword ||
                                 (password !== confirmPassword)}
                         >
