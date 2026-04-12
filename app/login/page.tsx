@@ -2,8 +2,8 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,11 +28,11 @@ function LoginContent() {
 
     const supabase = createClient();
 
-    const error = searchParams.get('error');
+    const error = searchParams.get("error");
 
     useEffect(() => {
         console.log("Current error param:", error); // Check your browser console!
-        if (error === 'access_denied') {
+        if (error === "access_denied") {
             toast.error("Access Denied: Your account has not been invited.", {
                 duration: 5000,
             });
@@ -47,23 +47,28 @@ function LoginContent() {
                 options: {
                     redirectTo: `${window.location.origin}/auth/callback`,
                     queryParams: {
-                        prompt: 'select_account',
-                        ...(email ? { login_hint: email } : {})
-                    }
+                        prompt: "select_account",
+                        ...(email ? { login_hint: email } : {}),
+                    },
                 },
             });
 
             if (error) {
-                if (error.message.includes("Signups not allowed") || error.message.includes("not found")) {
-                    router.push('/login?error=access_denied');
+                if (
+                    error.message.includes("Signups not allowed") ||
+                    error.message.includes("not found")
+                ) {
+                    router.push("/login?error=access_denied");
                 } else {
-                    toast.error("Could not authenticate with Google: " + error.message);
+                    toast.error(
+                        "Could not authenticate with Google: " + error.message,
+                    );
                 }
                 setIsGoogleLoading(false);
             }
         } catch (err: any) {
-             toast.error("An unexpected error occurred during Google sign-in.");
-             setIsGoogleLoading(false);
+            toast.error("An unexpected error occurred during Google sign-in.");
+            setIsGoogleLoading(false);
         }
     };
 
@@ -149,7 +154,8 @@ function LoginContent() {
                                     type="password"
                                     required
                                     value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
+                                    onChange={(e) =>
+                                        setPassword(e.target.value)}
                                     className="h-11 border-2 focus-visible:ring-primary"
                                 />
                             </div>
@@ -167,10 +173,10 @@ function LoginContent() {
                     </CardContent>
                 </Card>
             </div>
-            <footer className="mt-auto py-8 text-center w-full text-muted-foreground/60 text-[10px] animate-fade-in">
-                <p>© {new Date().getFullYear()} Nexum Technologies. All rights reserved.</p>
-                <p className="mt-1 font-medium italic">
-                    RevTrack is a professional product of Nexum Technologies
+            <footer className="mt-auto py-8 text-center w-full text-muted-foreground/50 text-xs tracking-tight animate-fade-in">
+                <p>
+                    © {new Date().getFullYear()}{" "}
+                    Nexum Technologies. All rights reserved.
                 </p>
             </footer>
         </div>
@@ -179,11 +185,13 @@ function LoginContent() {
 
 export default function LoginPage() {
     return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4 md:p-8">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        }>
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4 md:p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            }
+        >
             <LoginContent />
         </Suspense>
     );

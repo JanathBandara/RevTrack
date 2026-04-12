@@ -39,8 +39,8 @@ export default async function PublicInvoicePage(props: {
 
   return (
     <div className="light min-h-screen bg-slate-100 text-slate-900 py-8 px-4 sm:px-6 lg:px-8 print:bg-white print:p-0 print:m-0">
-      <PublicInvoiceControls 
-        jobNumber={job.job_number} 
+      <PublicInvoiceControls
+        jobNumber={job.job_number}
         workshopName={workshop?.shop_name || "Workshop"}
         vehicleReg={vehicle?.reg_number || ""}
       />
@@ -59,11 +59,14 @@ export default async function PublicInvoicePage(props: {
           </div>
         </div>
       </div>
-      
-      <div className="max-w-[794px] mx-auto mt-8 text-center text-slate-400 text-[10px] print:hidden">
-        <p>© {new Date().getFullYear()} {workshop?.shop_name || "Workshop"}. All rights reserved.</p>
-        <p className="mt-1 font-medium italic">
-          RevTrack — Professional Product of Nexum Technologies
+
+      <div className="max-w-[794px] mx-auto mt-8 text-center text-slate-500/60 text-xs tracking-tight print:hidden">
+        <p>
+          © {new Date().getFullYear()}{" "}
+          {workshop?.shop_name || "Workshop"}. All rights reserved.
+        </p>
+        <p className="mt-1 font-medium italic opacity-80">
+          RevTrack | Powered by Nexum Technologies
         </p>
       </div>
     </div>

@@ -640,12 +640,12 @@ export default function OnboardingPage() {
                     </form>
                 </CardContent>
             </Card>
-            <div className="mt-8 w-full max-w-xl mx-auto text-center text-muted-foreground/60 text-[10px] px-4">
-                <p>© {new Date().getFullYear()} Nexum Technologies. All rights reserved.</p>
-                <p className="mt-1 font-medium italic">
-                    RevTrack is a professional product of Nexum Technologies
+            <footer className="mt-auto py-8 text-center w-full text-muted-foreground/50 text-xs tracking-tight animate-fade-in">
+                <p>
+                    © {new Date().getFullYear()}{" "}
+                    Nexum Technologies. All rights reserved.
                 </p>
-            </div>
+            </footer>
         </div>
     );
 }
