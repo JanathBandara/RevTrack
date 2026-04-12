@@ -539,7 +539,7 @@ export default function OnboardingPage() {
                                     {uploading ? "Uploading Logo..." : "Creating Your Workshop..."}
                                 </>
                             ) : (
-                                "Complete Business Setup"
+                                "Complete Workshop Setup"
                             )}
                         </Button>
                     </form>
