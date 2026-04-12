@@ -25,6 +25,8 @@ import {
     Mail,
     MapPin,
     Phone,
+    ShieldAlert,
+    ShieldCheck,
     Store,
     User,
     Wrench,
@@ -55,11 +57,63 @@ export default function OnboardingPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    // Load the authenticated user's email on mount
+    // Auth guard states
+    const [authChecking, setAuthChecking] = useState(true);
+    const [accessDenied, setAccessDenied] = useState(false);
+
+    // Auth guard: runs once on mount before the form is shown
     useEffect(() => {
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            if (user?.email) setUserEmail(user.email);
-        });
+        async function checkAccess() {
+            try {
+                // 1. Must have an active session
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) {
+                    router.replace("/login");
+                    return;
+                }
+
+                setUserEmail(user.email ?? "");
+
+                // 2. If user already has a workshop, they're fully onboarded — redirect out
+                const { data: profile } = await supabase
+                    .from("profiles")
+                    .select("workshop_id")
+                    .eq("id", user.id)
+                    .single();
+
+                if (profile?.workshop_id) {
+                    router.replace("/");
+                    return;
+                }
+
+                // 3. Check for a valid invitation for this email
+                //    Gracefully skips if the table doesn't exist yet.
+                try {
+                    const { data: invite, error: inviteError } = await (supabase as any)
+                        .from("invitations")
+                        .select("id, status")
+                        .eq("email", user.email ?? "")
+                        .eq("status", "pending")
+                        .maybeSingle();
+
+                    if (inviteError) {
+                        // Table may not exist yet — log and allow access
+                        console.warn("Invitation check skipped:", inviteError.message);
+                    } else if (!invite) {
+                        // Table exists but no valid invite found
+                        setAccessDenied(true);
+                        return;
+                    }
+                } catch {
+                    // Fail open: if the check itself throws, don't block the user
+                    console.warn("Invitation table unreachable — allowing access.");
+                }
+            } finally {
+                setAuthChecking(false);
+            }
+        }
+
+        checkAccess();
     }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -244,6 +298,47 @@ export default function OnboardingPage() {
             setLoading(false);
         }
     };
+
+    // Full-page loading spinner while auth check runs
+    if (authChecking) {
+        return (
+            <div className="min-h-screen bg-muted/40 flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4 text-muted-foreground">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                    <p className="text-sm font-medium">Verifying access...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Access denied — email not in invitations table
+    if (accessDenied) {
+        return (
+            <div className="min-h-screen bg-muted/40 flex items-center justify-center px-4">
+                <Card className="w-full max-w-md shadow-lg border-border text-center">
+                    <CardHeader className="space-y-4 pb-6">
+                        <div className="flex justify-center">
+                            <div className="bg-destructive/10 p-4 rounded-full">
+                                <ShieldAlert className="h-10 w-10 text-destructive" />
+                            </div>
+                        </div>
+                        <CardTitle className="text-2xl font-bold">Access Denied</CardTitle>
+                        <CardDescription className="text-base">
+                            Your account (<span className="font-semibold text-foreground">{userEmail}</span>) has not been invited to set up a workshop.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4 pb-8">
+                        <p className="text-sm text-muted-foreground">
+                            Please contact <span className="font-medium text-primary">Nexum Technologies</span> to request access.
+                        </p>
+                        <Button variant="outline" className="w-full" onClick={() => router.replace("/login")}>
+                            Return to Login
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-muted/40 py-12 pb-8 px-4 sm:px-6 flex flex-col items-center justify-start">
@@ -528,7 +623,7 @@ export default function OnboardingPage() {
                         <Button
                             type="submit"
                             className="w-full h-12 text-base font-semibold shadow-lg shadow-primary/20 transition-all"
-                            disabled={loading || uploading || !fullName || !workshopName || !phone ||
+                            disabled={loading || uploading || !userEmail || !fullName || !workshopName || !phone ||
                                 !address || !password ||
                                 !confirmPassword ||
                                 (password !== confirmPassword)}
