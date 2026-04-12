@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { customers, vehicles } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 interface AddCustomerModalProps {
   onCustomerAdded?: () => void;
@@ -40,8 +41,30 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
   const [vehicleMileage, setVehicleMileage] = React.useState("");
 
   const [newCustomerId, setNewCustomerId] = React.useState("");
+  // Snapshot of customer data that was last successfully saved to DB.
+  // Used to detect whether the form changed before hitting "Next" again.
+  const [savedCustomerSnapshot, setSavedCustomerSnapshot] = React.useState<{
+    name: string; phone: string; email: string; address: string;
+  } | null>(null);
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // Fully resets every field back to initial state.
+  const fullReset = () => {
+    setStep("customer");
+    setCustomerName("");
+    setCustomerPhone("");
+    setCustomerEmail("");
+    setCustomerAddress("");
+    setVehicleRegNumber("");
+    setVehicleMake("");
+    setVehicleModel("");
+    setVehicleYear("");
+    setVehicleMileage("");
+    setNewCustomerId("");
+    setSavedCustomerSnapshot(null);
+    setError(null);
+  };
 
   const handleCreateCustomer = async () => {
     if (!customerName || customerName.trim().length < 2) {
@@ -63,42 +86,74 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
       }
     }
 
+    // If the customer was already saved and nothing changed, skip the DB call.
+    if (
+      newCustomerId &&
+      savedCustomerSnapshot &&
+      savedCustomerSnapshot.name    === customerName.trim() &&
+      savedCustomerSnapshot.phone   === customerPhone.trim() &&
+      savedCustomerSnapshot.email   === customerEmail.trim() &&
+      savedCustomerSnapshot.address === customerAddress.trim()
+    ) {
+      setError(null);
+      setStep("vehicle");
+      return;
+    }
+
     setIsSaving(true);
     setError(null);
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
-      
+
       const { data: profile } = await supabase
         .from("profiles")
         .select("workshop_id")
         .eq("id", user.id)
         .single();
-        
+
       if (!profile?.workshop_id) throw new Error("Workshop context not found");
 
-      const { data, error } = await supabase
-        .from("customer")
-        .insert({
-          workshop_id: profile.workshop_id,
-          name: customerName,
-          phone: customerPhone,
-          email: customerEmail || null,
-          address: customerAddress || null,
-        })
-        .select()
-        .single();
+      const customerPayload = {
+        name:    customerName.trim(),
+        phone:   customerPhone.trim(),
+        email:   customerEmail.trim() || null,
+        address: customerAddress.trim() || null,
+      };
 
-      if (error) throw error;
+      if (newCustomerId) {
+        // Customer already exists — update in place.
+        const { error: updateError } = await supabase
+          .from("customer")
+          .update(customerPayload)
+          .eq("id", newCustomerId);
 
-      if (data) {
+        if (updateError) throw updateError;
+      } else {
+        // First time — insert and capture the new ID.
+        const { data, error: insertError } = await supabase
+          .from("customer")
+          .insert({ workshop_id: profile.workshop_id, ...customerPayload })
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
         setNewCustomerId(data.id);
-        setStep("vehicle");
       }
+
+      // Record what we just committed so we can skip redundant DB calls.
+      setSavedCustomerSnapshot({
+        name:    customerPayload.name,
+        phone:   customerPayload.phone,
+        email:   customerPayload.email ?? "",
+        address: customerPayload.address ?? "",
+      });
+
+      setStep("vehicle");
     } catch (err: any) {
-      console.error("Error creating customer:", err);
-      setError(err.message || "Failed to create customer");
+      console.error("Error saving customer:", err);
+      setError(err.message || "Failed to save customer");
     } finally {
       setIsSaving(false);
     }
@@ -155,18 +210,8 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
 
       if (error) throw error;
 
-      // Reset form and close
-      setCustomerName("");
-      setCustomerPhone("");
-      setCustomerEmail("");
-      setCustomerAddress("");
-      setVehicleRegNumber("");
-      setVehicleMake("");
-      setVehicleModel("");
-      setVehicleYear("");
-      setVehicleMileage("");
-      setNewCustomerId("");
-      setStep("customer");
+      // Full reset — vehicle successfully created, we're done.
+      fullReset();
       setOpen(false);
 
       if (onCustomerAdded) {
@@ -181,22 +226,58 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
   };
 
   const handleClose = () => {
-    if (step === "customer") {
-      setOpen(false);
-    } else {
+    if (step === "vehicle") {
+      // Back button — return to customer step, preserve all vehicle fields so the
+      // user doesn't have to re-enter them if they come back.
       setStep("customer");
+      setError(null);
+    } else {
+      // Cancel from customer step — nothing written to DB yet, safe to close.
+      fullReset();
+      setOpen(false);
     }
   };
 
+  // Deletes the orphaned customer row (if any), toasts, resets, and closes.
+  const abandonAndClose = async () => {
+    if (newCustomerId) {
+      try {
+        await supabase.from("customer").delete().eq("id", newCustomerId);
+      } catch (err) {
+        console.error("Failed to clean up orphaned customer:", err);
+      }
+      toast.info("Customer creation abandoned.");
+    }
+    fullReset();
+    setOpen(false);
+  };
+
+  // Wire onOpenChange: clicking outside while on vehicle step cleans up the orphan.
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      if (step === "vehicle" && newCustomerId) {
+        abandonAndClose();
+      } else {
+        fullReset();
+        setOpen(false);
+      }
+      return;
+    }
+    setOpen(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button className="bg-primary text-primary-foreground">
           <Plus className="h-4 w-4 mr-2" />
           Add Customer
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md bg-card border-border">
+      <DialogContent
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-card border-border"
+        showCloseButton={step === "customer"}
+      >
         <DialogHeader>
           <DialogTitle className="text-foreground">
             {step === "customer"
@@ -285,7 +366,7 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="make" className="text-foreground">
                       Make *
                     </Label>
@@ -294,11 +375,11 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                       placeholder="Toyota"
                       value={vehicleMake}
                       onChange={(e) => setVehicleMake(e.target.value)}
-                      className="bg-input border-border text-foreground"
+                      className="w-full bg-input border-border text-foreground"
                     />
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="model" className="text-foreground">
                       Model *
                     </Label>
@@ -307,13 +388,13 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                       placeholder="Camry"
                       value={vehicleModel}
                       onChange={(e) => setVehicleModel(e.target.value)}
-                      className="bg-input border-border text-foreground"
+                      className="w-full bg-input border-border text-foreground"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="year" className="text-foreground">
                       Year *
                     </Label>
@@ -323,11 +404,11 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                       placeholder="2020"
                       value={vehicleYear}
                       onChange={(e) => setVehicleYear(e.target.value)}
-                      className="bg-input border-border text-foreground"
+                      className="w-full bg-input border-border text-foreground"
                     />
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <Label htmlFor="mileage" className="text-foreground">
                       Initial Mileage
                     </Label>
@@ -337,7 +418,7 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
                       placeholder="0"
                       value={vehicleMileage}
                       onChange={(e) => setVehicleMileage(e.target.value)}
-                      className="bg-input border-border text-foreground"
+                      className="w-full bg-input border-border text-foreground"
                     />
                   </div>
                 </div>
@@ -351,27 +432,59 @@ export function AddCustomerModal({ onCustomerAdded }: AddCustomerModalProps) {
           )}
         </div>
 
-        <div className="flex gap-2 justify-end pt-4">
-          <Button
-            variant="outline"
-            onClick={handleClose}
-            className="border-border text-foreground hover:bg-muted bg-transparent"
-          >
-            {step === "customer" ? "Cancel" : "Back"}
-          </Button>
-          <Button
-            onClick={step === "customer"
-              ? handleCreateCustomer
-              : handleCreateVehicle}
-            disabled={isSaving}
-            className="bg-primary text-primary-foreground min-w-[80px]"
-          >
-            {isSaving
-              ? <Loader2 className="h-4 w-4 animate-spin" />
-              : step === "customer"
-              ? "Next"
-              : "Create Customer & Vehicle"}
-          </Button>
+        <div className="pt-4">
+          {step === "vehicle" ? (
+            // Vehicle step footer: Cancel & Discard full-width on top, Back + Create on bottom row
+            <div className="flex flex-col gap-2">
+              <Button
+                variant="outline"
+                onClick={abandonAndClose}
+                disabled={isSaving}
+                className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                Cancel & Discard
+              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleClose}
+                  disabled={isSaving}
+                  className="flex-1 border-border text-foreground hover:bg-muted bg-transparent"
+                >
+                  Back
+                </Button>
+                <Button
+                  onClick={handleCreateVehicle}
+                  disabled={isSaving}
+                  className="flex-1 bg-primary text-primary-foreground"
+                >
+                  {isSaving
+                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                    : "Create Customer & Vehicle"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            // Customer step footer: Cancel + Next
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={handleClose}
+                className="border-border text-foreground hover:bg-muted bg-transparent"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreateCustomer}
+                disabled={isSaving}
+                className="bg-primary text-primary-foreground min-w-[80px]"
+              >
+                {isSaving
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : "Save & Next"}
+              </Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
