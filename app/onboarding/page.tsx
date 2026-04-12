@@ -246,8 +246,8 @@ export default function OnboardingPage() {
     };
 
     return (
-        <div className="min-h-screen bg-muted/40 py-12 px-4 sm:px-6 flex items-center justify-center">
-            <Card className="w-full max-w-xl shadow-lg border-border">
+        <div className="min-h-screen bg-muted/40 py-12 pb-8 px-4 sm:px-6 flex flex-col items-center justify-start">
+            <Card className="w-full max-w-xl mx-auto shadow-lg border-border">
                 <CardHeader className="space-y-1 text-center pb-8 border-b border-border/50">
                     <div className="flex justify-center mb-4">
                         <div className="bg-primary/10 p-4 rounded-full">
@@ -545,7 +545,7 @@ export default function OnboardingPage() {
                     </form>
                 </CardContent>
             </Card>
-            <div className="mt-8 text-center text-muted-foreground/60 text-[10px]">
+            <div className="mt-8 w-full max-w-xl mx-auto text-center text-muted-foreground/60 text-[10px] px-4">
                 <p>© {new Date().getFullYear()} Nexum Technologies. All rights reserved.</p>
                 <p className="mt-1 font-medium italic">
                     RevTrack is a professional product of Nexum Technologies
