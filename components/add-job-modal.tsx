@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Car, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VehicleCombobox } from "@/components/vehicle-combobox";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
-import { Loader2, Camera, X, ImageIcon } from "lucide-react";
+import { Camera, ImageIcon, Loader2, X } from "lucide-react";
 import imageCompression from "browser-image-compression";
 
 export function AddJobModal() {
@@ -33,7 +33,6 @@ export function AddJobModal() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previews, setPreviewUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const [createdJobId, setCreatedJobId] = useState<string | null>(null);
 
   // Job fields
   const [complaint, setComplaint] = useState("");
@@ -44,13 +43,13 @@ export function AddJobModal() {
     async function fetchVehicles() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      
+
       const { data: profile } = await supabase
         .from("profiles")
         .select("workshop_id")
         .eq("id", user.id)
         .single();
-        
+
       if (!profile?.workshop_id) return;
       setWorkshopId(profile.workshop_id);
 
@@ -98,12 +97,14 @@ export function AddJobModal() {
     setSelectedFiles([]);
     setPreviewUrls([]);
     setIsUploading(false);
-    setCreatedJobId(null);
     setLoading(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Guard: prevent double-submission if already loading
+    if (loading) return;
 
     if (!selectedVehicleId) {
       toast.error("Please select a vehicle");
@@ -122,64 +123,49 @@ export function AddJobModal() {
 
     const mileage = mileageIn ? parseInt(mileageIn) : 0;
     if (mileageIn && (isNaN(mileage) || mileage < 0)) {
-        toast.error("Mileage cannot be negative");
-        return;
+      toast.error("Mileage cannot be negative");
+      return;
     }
 
     setLoading(true);
 
     try {
-      let jobId = createdJobId;
-      let jobNumber = "";
+      // Smart Mileage Logic
+      const finalMileageValue = mileageIn
+        ? parseInt(mileageIn)
+        : (selectedVehicle?.current_mileage || 0);
 
-      // 1. Create Job if not already created (Retry logic)
-      if (!jobId) {
-        // 3. Smart Mileage Logic
-        const finalMileageValue = mileageIn
-          ? parseInt(mileageIn)
-          : (selectedVehicle?.current_mileage || 0);
+      // 1. Create Job (always a fresh insert)
+      const { data: newJob, error: jobError } = await supabase
+        .from("job")
+        .insert({
+          workshop_id: workshopId,
+          vehicle_id: selectedVehicleId,
+          complaint,
+          scheduled_date: scheduledDate,
+          mileage_in: finalMileageValue,
+          status: "PENDING",
+        } as any)
+        .select()
+        .single();
 
-        // 4. Submit Logic
-        const { data: newJob, error: jobError } = await supabase
-          .from("job")
-          .insert({
-            workshop_id: workshopId,
-            vehicle_id: selectedVehicleId,
-            complaint,
-            scheduled_date: scheduledDate,
-            mileage_in: finalMileageValue,
-            status: "PENDING",
-          } as any)
-          .select()
-          .single();
+      if (jobError) throw jobError;
 
-        if (jobError) throw jobError;
-        jobId = newJob.id;
-        jobNumber = newJob.job_number;
-        setCreatedJobId(jobId);
+      const jobId = newJob.id;
 
-        // 4.5 Create Related Invoice
-        const { error: invoiceError } = await supabase
-          .from("invoice")
-          .insert({
-            workshop_id: workshopId,
-            job_id: jobId,
-            status: "UNPAID",
-            total_amount: 0,
-          });
+      // 2. Create Related Invoice
+      const { error: invoiceError } = await supabase
+        .from("invoice")
+        .insert({
+          workshop_id: workshopId,
+          job_id: jobId,
+          status: "UNPAID",
+          total_amount: 0,
+        });
 
-        if (invoiceError) throw invoiceError;
-      } else {
-        // If retrying, we need the job_number for the path
-        const { data: existingJob } = await supabase
-          .from("job")
-          .select("job_number")
-          .eq("id", jobId)
-          .single();
-        jobNumber = existingJob?.job_number || "JOB";
-      }
+      if (invoiceError) throw invoiceError;
 
-      // 2. Handle Photos
+      // 3. Handle Photos
       if (selectedFiles.length > 0) {
         setIsUploading(true);
         const uploadedUrls: string[] = [];
@@ -187,7 +173,7 @@ export function AddJobModal() {
 
         for (let i = 0; i < selectedFiles.length; i++) {
           const file = selectedFiles[i];
-          
+
           // Compression
           const options = {
             maxSizeMB: 1,
@@ -195,13 +181,15 @@ export function AddJobModal() {
             useWebWorker: true,
             initialQuality: 0.7,
           };
-          
+
           const compressedFile = await imageCompression(file, options);
           totalSize += compressedFile.size;
-          
+
           // 10MB Total Limit Check
           if (totalSize > 10 * 1024 * 1024) {
-            throw new Error("Total upload size exceeds 10MB limit (compressed)");
+            throw new Error(
+              "Total upload size exceeds 10MB limit (compressed)",
+            );
           }
 
           const filename = `damage_${Date.now()}_${i}.jpg`;
@@ -220,7 +208,7 @@ export function AddJobModal() {
           uploadedUrls.push(publicUrl);
         }
 
-        // 3. Update Job with Photo URLs
+        // Update Job with Photo URLs
         const { error: updateError } = await supabase
           .from("job")
           .update({ inspection_photos: uploadedUrls } as any)
@@ -229,14 +217,22 @@ export function AddJobModal() {
         if (updateError) throw updateError;
       }
 
-      // 5. Post-Submit
+      // 4. Post-Submit
       toast.success("Job created successfully!");
       setOpen(false);
       resetForm();
       window.location.reload();
     } catch (err: any) {
       console.error("Error in job submission:", err);
-      toast.error(err.message || "Something went wrong during submission");
+      // Duplicate key violation (Postgres error code 23505)
+      const isDuplicateKey =
+        err?.code === "23505" ||
+        err?.message?.toLowerCase().includes("duplicate key");
+      if (isDuplicateKey) {
+        toast.error("System sync error: Please try again in a moment.");
+      } else {
+        toast.error(err.message || "Something went wrong during submission");
+      }
       setIsUploading(false);
     } finally {
       setLoading(false);
@@ -418,9 +414,7 @@ export function AddJobModal() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() =>
-                  document.getElementById("photo-upload")?.click()
-                }
+                onClick={() => document.getElementById("photo-upload")?.click()}
                 disabled={selectedFiles.length >= 10 || isUploading}
                 className="gap-2"
               >
@@ -467,18 +461,25 @@ export function AddJobModal() {
             <Button
               type="submit"
               className="bg-primary"
-              disabled={loading || isUploading}
+              disabled={loading}
             >
-              {isUploading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Uploading Photos...
-                </>
-              ) : loading ? (
-                "Creating..."
-              ) : (
-                "Create Job"
-              )}
+              {isUploading
+                ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Uploading Photos...
+                  </>
+                )
+                : loading
+                ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                )
+                : (
+                  "Create Job"
+                )}
             </Button>
           </DialogFooter>
         </form>
