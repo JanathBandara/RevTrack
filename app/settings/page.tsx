@@ -208,43 +208,33 @@ export default function SettingsPage() {
 
       if (settingsError) throw settingsError;
 
-      // 3. Sync workshop.name
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("workshop_id")
-          .eq("id", user.id)
-          .single();
+      // 4. Sync workshop.name — uses settings.workshop_id (BigInt FK) to match workshop.id
+      const workshopId = settings?.workshop_id;
+      if (workshopId) {
+        const { data, error: workshopError } = await supabase
+          .from("workshop" as any)
+          .update({ name: shopName.trim() })
+          .eq("id", workshopId)
+          .select(); // forces Supabase to return the updated row
 
-        if (profile?.workshop_id) {
-          const { error: workshopError } = await (supabase as any)
-            .from("workshop")
-            .update({ name: shopName })
-            .eq("id", profile.workshop_id);
-          
-          if (workshopError) console.warn("Failed to sync workshop name:", workshopError.message);
+        console.log("Workshop Sync Result:", { workshopId, data, workshopError });
+
+        if (workshopError) {
+          console.warn("workshop.name sync error (non-fatal):", workshopError);
+        } else if (!data || data.length === 0) {
+          console.error(
+            "RLS Policy may have blocked the update on 'workshop' table, " +
+            "or no row exists with id =", workshopId
+          );
         }
+      } else {
+        console.warn("settings.workshop_id is null — skipping workshop.name sync");
       }
 
       toast.success("Settings saved successfully");
-      
-      // Update original values to clear isDirty without a full reload
-      setOriginalValues({
-        shopName,
-        address,
-        phone,
-        logoUrl,
-        invoiceMessage,
-        taxRate,
-      });
-
-      // We still might want a reload to update the Layout (Sidebar Logo/Name)
-      // but let's try just updating the local state first.
-      // Actually, Sidebar is in WorkshopLayout which uses useWorkshopSettings.
-      // We should probably rely on the window.location.reload() for total consistency across components.
+      setOriginalValues({ shopName, address, phone, logoUrl, invoiceMessage, taxRate });
       setIsSettingsDirty(false);
-      window.location.reload();
+      setTimeout(() => window.location.reload(), 1200);
     } catch (error: any) {
       console.error("Error saving settings:", error);
       toast.error(error.message || "Error saving settings");
