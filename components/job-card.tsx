@@ -40,6 +40,7 @@ interface JobCardProps {
   customer?: Customer;
   variant?: "compact" | "full";
   workshopName?: string | null;
+  isUnpaidDelivered?: boolean;
 }
 
 function formatDate(date: Date): string {
@@ -59,7 +60,7 @@ function formatDate(date: Date): string {
 }
 
 export function JobCard(
-  { job, vehicle, customer, variant = "full", workshopName }: JobCardProps,
+  { job, vehicle, customer, variant = "full", workshopName, isUnpaidDelivered }: JobCardProps,
 ) {
   const status = statusConfig[job.status];
   const isOverdue = new Date(job.scheduled_date) < new Date() &&
@@ -71,8 +72,11 @@ export function JobCard(
     <Link href={`/jobs/${job.id}`}>
       <Card
         className={cn(
-          "bg-secondary/50 border-border hover:bg-secondary/80 hover:border-primary/30 transition-all cursor-pointer",
-          isOverdue && "border-destructive/30",
+          "border hover:border-primary/30 transition-all cursor-pointer",
+          isUnpaidDelivered
+            ? "bg-amber-500/10 border-amber-500/50 hover:border-amber-500/70"
+            : "bg-secondary/50 border-border hover:bg-secondary/80",
+          isOverdue && !isUnpaidDelivered && "border-destructive/30",
         )}
       >
         <CardContent className={cn("p-3", variant === "full" && "p-4")}>
@@ -114,14 +118,22 @@ export function JobCard(
             )}
 
             {/* Footer */}
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between flex-wrap gap-y-1 pt-1">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Badge
                   variant="outline"
                   className={cn("text-[10px] font-medium", status.className)}
                 >
                   {status.label}
                 </Badge>
+                {isUnpaidDelivered && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 animate-pulse"
+                  >
+                    UNPAID
+                  </Badge>
+                )}
                 {["COMPLETED", "DELIVERED"].includes(job.status) && (
                   <div
                     onClick={(e) => {
@@ -152,7 +164,7 @@ export function JobCard(
               </div>
               <div
                 className={cn(
-                  "flex items-center gap-1 text-[10px] font-medium",
+                  "flex items-center gap-1 text-[10px] font-medium shrink-0",
                   isOverdue ? "text-destructive" : "text-muted-foreground",
                 )}
               >

@@ -49,10 +49,17 @@ function JobsPageContent() {
     });
   }, [allJobs, filterMonth, filterYear]);
 
+  // Returns true if a job is delivered but its invoice is still UNPAID.
+  const isJobUnpaidDelivered = (job: (typeof allJobs)[0]) => {
+    if (job.status !== "DELIVERED") return false;
+    const inv = (job as any).invoice?.[0];
+    return inv?.status === "UNPAID";
+  };
+
   const getJobsByStatus = (status: JobStatus) => {
     const jobsForStatus = filteredJobs.filter((job) => job.status === status);
-    
-    // 1. Pending Jobs: Sort by scheduled date (soonest first)
+
+    // 1. Pending Jobs: Sort by scheduled date (soonest first), cap at 5
     if (status === "PENDING") {
       return [...jobsForStatus]
         .sort(
@@ -63,18 +70,30 @@ function JobsPageContent() {
         .slice(0, 5);
     }
 
-    // 2. Delivered Jobs: Sort by actual delivery date (newest first)
+    // 2. Delivered Jobs:
+    //    - Always show the 5 most recent delivered jobs (paid or unpaid).
+    //    - Additionally append any UNPAID delivered jobs that didn't make the top 5,
+    //      so the mechanic never misses a payment that needs action.
     if (status === "DELIVERED") {
-      return [...jobsForStatus]
-        .sort((a, b) => {
-          const dateA = a.completed_date ? new Date(a.completed_date).getTime() : new Date(a.updated_at).getTime();
-          const dateB = b.completed_date ? new Date(b.completed_date).getTime() : new Date(b.updated_at).getTime();
-          return dateB - dateA;
-        })
-        .slice(0, 5);
+      const sorted = [...jobsForStatus].sort((a, b) => {
+        const da = a.completed_date ? new Date(a.completed_date).getTime() : new Date(a.updated_at).getTime();
+        const db = b.completed_date ? new Date(b.completed_date).getTime() : new Date(b.updated_at).getTime();
+        return db - da;
+      });
+
+      const top5 = sorted.slice(0, 5);
+      const top5Ids = new Set(top5.map((j) => j.id));
+
+      // Unpaid jobs outside the top-5 must also be shown.
+      const extraUnpaid = sorted
+        .slice(5)
+        .filter((j) => isJobUnpaidDelivered(j) && !top5Ids.has(j.id));
+
+      // Unpaid extras bubble above the regular top-5 so they're immediately visible.
+      return [...extraUnpaid, ...top5];
     }
 
-    // 3. All other statuses (IN_PROGRESS, WAITING_PARTS, COMPLETED): Sort by last update
+    // 3. All other statuses: sort by last update
     return [...jobsForStatus].sort(
       (a, b) =>
         new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
@@ -203,6 +222,7 @@ function JobsPageContent() {
                               customer={(job as any).customer}
                               workshopName={workshop?.shop_name}
                               variant="compact"
+                              isUnpaidDelivered={isJobUnpaidDelivered(job)}
                             />
                           ))
                         )}
@@ -227,6 +247,7 @@ function JobsPageContent() {
                   customer={(job as any).customer}
                   workshopName={workshop?.shop_name}
                   variant="full"
+                  isUnpaidDelivered={isJobUnpaidDelivered(job)}
                 />
               ))}
           </div>

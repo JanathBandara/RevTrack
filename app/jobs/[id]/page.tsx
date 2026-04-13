@@ -737,7 +737,12 @@ export default function JobDetailPage() {
                 size="sm"
                 onClick={handleSave}
                 disabled={isSaving}
-                className="bg-primary text-primary-foreground gap-2 min-w-[120px]"
+                className={cn(
+                  "gap-2 min-w-[120px] transition-all duration-300",
+                  hasUnsavedChanges && !isSaving
+                    ? "bg-amber-500 hover:bg-amber-600 text-white shadow-[0_0_0_3px_rgba(245,158,11,0.3)] animate-pulse"
+                    : "bg-primary text-primary-foreground",
+                )}
               >
                 {isSaving
                   ? (
