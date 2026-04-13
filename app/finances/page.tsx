@@ -209,7 +209,6 @@ function FinancesContent() {
       .sort((a, b) => getRelevantDate(b) - getRelevantDate(a));
   }, [currentJobs, month, year]);
 
-  const recentInvoices = sortedInvoices.slice(0, 10);
 
   if (loading || (prevLoading && stats.revenue === 0)) {
     return (
@@ -314,7 +313,7 @@ function FinancesContent() {
       ) : (
         <Card className="bg-card border-border">
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-card-foreground">Recent Invoices for {monthName}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-card-foreground">Invoices for {monthName}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="rounded-lg border border-border overflow-hidden">
@@ -329,7 +328,7 @@ function FinancesContent() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recentInvoices.map((job) => {
+                  {sortedInvoices.map((job) => {
                     const inv = job.invoice?.[0];
                     const invStatus = inv?.status || "UNPAID";
                     const status = (invoiceStatusConfig as any)[invStatus] || invoiceStatusConfig.UNPAID;
@@ -392,16 +391,6 @@ function FinancesContent() {
                 </TableBody>
               </Table>
             </div>
-            {sortedInvoices.length > 10 && (
-              <div className="mt-4 flex justify-center">
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href={`/jobs?month=${month}&year=${year}`} className="text-xs text-primary font-medium flex items-center gap-2">
-                    View All {sortedInvoices.length} Invoices for {monthName}
-                    <ChevronRight className="h-3 w-3" />
-                  </Link>
-                </Button>
-              </div>
-            )}
           </CardContent>
         </Card>
       )}
