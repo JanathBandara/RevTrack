@@ -67,11 +67,12 @@ export function InvoiceComponent({
       <div className="max-w-4xl mx-auto">
         {/* Header Branding */}
         <div className="flex justify-between items-start mb-6 border-b-[0.5pt] border-black pb-4">
+          {/* Left — logo + workshop name */}
           <div className="flex items-center gap-4">
             {workshop?.logo_url && (
-              <img 
-                src={workshop.logo_url} 
-                alt={workshop.shop_name || "Logo"} 
+              <img
+                src={workshop.logo_url}
+                alt={workshop.shop_name || "Logo"}
                 className="h-12 w-12 object-contain"
               />
             )}
@@ -79,38 +80,55 @@ export function InvoiceComponent({
               <h1 className="text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
                 {workshop?.shop_name || "Workshop Invoice"}
               </h1>
-              <p className="text-[8pt] text-gray-500 uppercase tracking-widest font-semibold">Workshop Invoice</p>
+              {workshop?.phone && <p className="text-[8pt] text-gray-500">{workshop.phone}</p>}
+              {workshop?.address && <p className="text-[8pt] text-gray-500">{workshop.address}</p>}
             </div>
           </div>
-          <div className="text-right">
-            <h2 className="text-[14pt] font-black uppercase tracking-tighter text-gray-300">Official Invoice</h2>
-            {workshop?.phone && <p className="text-[8pt] text-gray-500 mt-1">{workshop.phone}</p>}
-            {workshop?.address && <p className="text-[8pt] text-gray-500">{workshop.address}</p>}
+
+          {/* Right — document type, ref, date, total callout */}
+          <div className="text-right space-y-0.5">
+            <h2 className="text-[15pt] font-black uppercase tracking-widest text-gray-400 leading-none">
+              WORKSHOP INVOICE
+            </h2>
+            <p className="text-[9pt] font-bold text-gray-700 uppercase tracking-wide mt-1">
+              <span className="text-gray-400 font-semibold">INVOICE REF: </span>
+              {job.job_number}
+            </p>
+            <p className="text-[8.5pt] text-gray-500">
+              <span className="font-medium">Date: </span>
+              {formatDate(new Date())}
+            </p>
+            {/* Total amount callout — visible at a glance
+            <div className="mt-2 pt-2 border-t border-black/20 text-right">
+              <p className="text-[7.5pt] uppercase tracking-widest text-gray-400 font-semibold">Amount Due</p>
+              <p className="text-[16pt] font-black tracking-tight leading-none text-black">
+                {formatCurrency(Math.max(0, invoiceItems.reduce((s, i) => s + i.quantity * i.unit_price, 0) - discountAmount))}
+              </p>
+            </div> */}
           </div>
         </div>
 
+        {/* Billing Details — Customer & Vehicle */}
         <div className="grid grid-cols-2 gap-12 mb-6 text-[11pt]">
-          <div className="space-y-0.5">
+          <div className="space-y-1 leading-relaxed">
             <h3 className="font-bold uppercase text-[8pt] tracking-widest mb-1.5 border-b border-black pb-0.5 w-fit">Customer</h3>
-            <p className="font-semibold">{customer?.name}</p>
+            <p className="font-semibold text-[12pt]">{customer?.name}</p>
             <p>{customer?.phone}</p>
             <p>{customer?.email}</p>
-            <p className="max-w-[280px] leading-tight">{customer?.address}</p>
+            <p>{customer?.address}</p>
           </div>
-          <div className="space-y-0.5">
+          <div className="space-y-1 leading-relaxed">
             <h3 className="font-bold uppercase text-[8pt] tracking-widest mb-1.5 border-b border-black pb-0.5 w-fit">Vehicle</h3>
-            <p className="font-semibold">
+            <p className="font-semibold text-[12pt]">
               {vehicle?.year} {vehicle?.make} {vehicle?.model}
             </p>
             <p><span className="font-medium">Registration:</span> {vehicle?.reg_number}</p>
             <p><span className="font-medium">Mileage In:</span> {formatNumber(job.mileage_in)} Km</p>
-            <p><span className="font-medium">Job No:</span> {job.job_number}</p>
-            <p><span className="font-medium">Date:</span> {formatDate(new Date())}</p>
           </div>
         </div>
 
         <div className="mb-4 p-3 border border-black/10 rounded-sm italic text-[10pt] bg-gray-50/50">
-          <h3 className="font-bold uppercase text-[7pt] tracking-widest mb-0.5 non-italic not-italic">Service Complaint</h3>
+          <h3 className="font-bold uppercase text-[7pt] tracking-widest mb-0.5 non-italic not-italic">Customer Complaint</h3>
           <p className="leading-tight">"{job.complaint}"</p>
         </div>
 
