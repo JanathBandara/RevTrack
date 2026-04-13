@@ -68,16 +68,19 @@ export function InvoiceComponent({
         {/* Header Branding */}
         <div className="flex justify-between items-start mb-6 border-b-[0.5pt] border-black pb-4">
           {/* Left — logo + workshop name */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-1 mr-6 min-w-0">
             {workshop?.logo_url && (
               <img
                 src={workshop.logo_url}
                 alt={workshop.shop_name || "Logo"}
-                className="h-12 w-12 object-contain"
+                className="h-12 w-12 object-contain flex-shrink-0"
               />
             )}
-            <div>
-              <h1 className="text-[20pt] font-bold uppercase tracking-tight leading-none mb-1">
+            <div className="max-w-[360px]">
+              <h1
+                className="font-bold uppercase tracking-tight leading-[1.1] mb-1"
+                style={{ fontSize: 'clamp(13pt, 4vw, 20pt)' }}
+              >
                 {workshop?.shop_name || "Workshop Invoice"}
               </h1>
               {workshop?.phone && <p className="text-[8pt] text-gray-500">{workshop.phone}</p>}
@@ -128,7 +131,7 @@ export function InvoiceComponent({
         </div>
 
         <div className="mb-4 p-3 border border-black/10 rounded-sm italic text-[10pt] bg-gray-50/50">
-          <h3 className="font-bold uppercase text-[7pt] tracking-widest mb-0.5 non-italic not-italic">Customer Complaint</h3>
+          <h3 className="font-bold uppercase text-[7pt] tracking-widest mb-0.5 non-italic not-italic">Complaint</h3>
           <p className="leading-tight">"{job.complaint}"</p>
         </div>
 
