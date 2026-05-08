@@ -71,6 +71,7 @@ import {
 } from "@/lib/data";
 import { InvoiceComponent } from "@/components/invoice-component";
 import { InspectionPhotoViewer } from "@/components/inspection-photo-viewer";
+import { AddPhotosButton } from "@/components/add-photos-button";
 
 const statusConfig: Record<
   JobStatus,
@@ -608,6 +609,16 @@ export default function JobDetailPage() {
                   jobNumber={job.job_number}
                 />
               </div>
+
+              {/* Add Photos — only available while job is still PENDING */}
+              {currentStatus === "PENDING" && (
+                <AddPhotosButton
+                  jobId={job.id}
+                  currentPhotos={job.inspection_photos || []}
+                  onSuccess={refreshJob}
+                />
+              )}
+
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />
